@@ -21,7 +21,7 @@ Este roadmap muestra cómo evoluciona el Loan Origination System, fase por fase.
 | 02b | architecture/02b-feature-packages | Reorganización por módulo de negocio (`loanapplication`, `customer`, `creditproduct`, `shared`...) | ✅ |
 | 03 | architecture/03-domain-testing | Pruebas unitarias del dominio y reglas de arquitectura | ✅ |
 | 04a | architecture/04a-use-cases-intake | `Survey`, casos de uso de cliente y producto, y de la solicitud hasta el pago del estudio | ✅ |
-| 04b | architecture/04b-use-cases-review | Casos de uso de evaluación, observaciones, decisión, desembolso, cancelación, consultas y encuesta | ⏳ |
+| 04b | architecture/04b-use-cases-review | Casos de uso de evaluación, observaciones, decisión, desembolso, cancelación, consultas y encuesta | ✅ |
 | 05 | architecture/05-rest-adapter | API REST v1, DTOs, manejo de errores y Swagger | ⏳ |
 | 06 | architecture/06-persistence-adapters | PostgreSQL con Spring Data JPA, Cassandra para el seguimiento y `XxxConfig` con los `@Bean` | ⏳ |
 | 07 | architecture/07-integrations | Central de riesgo simulada (REST), RabbitMQ, job de vencimiento y CSV | ⏳ |
@@ -112,10 +112,22 @@ Se limita a lo visto en clase hasta la sesión 06.
 
 ### 04b — Casos de uso: estudio y cierre
 
-- Evaluar el riesgo, con `RiskBureauPort` para el score.
-- Observar, subsanar, reanudar, escalar al comité, aprobar, negar, desembolsar y cancelar.
-- Consultar la solicitud.
-- Responder la encuesta, una sola vez por solicitud.
+| Módulo | Caso de uso | RF |
+|---|---|---|
+| loanapplication | `AssessRiskUseCase`: score de la central (`RiskBureauPort`), ingreso del cliente y recomendación | RF-09, RF-10, RF-10a |
+| loanapplication | `ObserveLoanApplicationUseCase`, `RemediateLoanApplicationUseCase`, `ResumeReviewUseCase` | RF-11, RF-12 |
+| loanapplication | `ExpireOverdueLoanApplicationsUseCase` (lo ejecutará un job en la fase 07) | RF-13 |
+| loanapplication | `EscalateToCommitteeUseCase`, `ApproveLoanApplicationUseCase`, `RejectLoanApplicationUseCase` | RF-14, RF-15 |
+| loanapplication | `FindPaymentPlanUseCase`, `DisburseLoanApplicationUseCase`, `CancelLoanApplicationUseCase` | RF-16, RF-17, RF-18 |
+| loanapplication | `FindLoanApplicationByIdUseCase`: detalle con requisitos, observaciones, evaluación, decisión y plan | — |
+| survey | `AnswerSurveyUseCase`: una sola vez por solicitud y solo si está cerrada | RF-21 |
+
+- Los casos de uso que modifican una solicitud extienden `LoanApplicationActionService`, que concentra el flujo común: cargar, ejecutar la acción del dominio, guardar y publicar los eventos.
+- `CreditPolicy` llega a los servicios por constructor. En la fase 06 se construirá desde `application.properties`, así los umbrales serán configurables sin tocar el código.
+- Puertos nuevos: `RiskBureauPort`, `LoanApplicationQueryPort` (vista `LoanApplicationView`) y `SurveyCommandPort`.
+- Si una acción falla, no se guarda nada ni se publican eventos.
+- 384 pruebas en total.
+- Quedan para fases posteriores: seguimiento (RF-19, Cassandra), notificaciones (RF-20, RabbitMQ), estadísticas (RF-22) y CSV (RF-23, RF-24).
 
 ### 05 a 08
 
