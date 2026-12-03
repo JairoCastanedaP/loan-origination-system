@@ -11,7 +11,8 @@ Gestiona la solicitud de crédito desde la radicación hasta el desembolso: requ
 ![Maven](https://img.shields.io/badge/Maven-3.10.1-C71A36?logo=apachemaven&logoColor=white)
 ![JUnit](https://img.shields.io/badge/JUnit-6-25A162?logo=junit5&logoColor=white)
 ![ArchUnit](https://img.shields.io/badge/ArchUnit-1.5.1-blue)
-![Pruebas](https://img.shields.io/badge/pruebas-384%20pasando-brightgreen)
+![Pruebas](https://img.shields.io/badge/pruebas-394%20pasando-brightgreen)
+![OpenAPI](https://img.shields.io/badge/OpenAPI-Swagger%20UI-85EA2D?logo=swagger&logoColor=black)
 ![Estado](https://img.shields.io/badge/estado-en%20construcci%C3%B3n-yellow)
 
 </div>
@@ -31,8 +32,8 @@ Proyecto final del curso **Hexagonal Architecture with Java & Spring** (Galaxy T
 | 03 | `architecture/03-domain-testing` | Pruebas del dominio, casos límite y reglas de arquitectura (ArchUnit) | ✅ |
 | 04a | `architecture/04a-use-cases-intake` | Encuesta y casos de uso de radicación | ✅ |
 | 04b | `architecture/04b-use-cases-review` | Casos de uso de estudio, decisión, desembolso, vencimiento y consultas | ✅ |
-| 05 | `architecture/05-rest-adapter` | API REST v1, DTOs, manejo de errores y Swagger | ⏳ |
-| 06 | `architecture/06-persistence-adapters` | PostgreSQL (JPA), Cassandra y configuración de beans | ⏳ |
+| 05 | `architecture/05-rest-adapter` | API REST v1, DTOs, manejo de errores y Swagger | ✅ |
+| 06 | `architecture/06-persistence-adapters` | PostgreSQL (JPA) y Cassandra | ⏳ |
 | 07 | `architecture/07-integrations` | Central de riesgo simulada, RabbitMQ, job de vencimiento y CSV | ⏳ |
 | 08 | `architecture/08-packaging-deployment` | Docker Compose, colección Postman y cierre | ⏳ |
 
@@ -131,7 +132,7 @@ flowchart LR
   - Un puerto de entrada por caso de uso, con su `Command` o `Query`.
   - Los puertos de salida separan escritura y lectura: `XxxCommandPort` trabaja con el agregado y `XxxQueryPort` devuelve vistas.
   - Los servicios no tienen anotaciones de Spring y reciben un `Clock` para no depender de la hora del sistema.
-- **Infraestructura:** adaptadores y configuración de Spring. Es la única capa que conoce frameworks.
+- **Infraestructura:** adaptadores y configuración de Spring (`XxxConfig` con `@Bean`). Es la única capa que conoce frameworks.
 
 <details>
 <summary><b>🛡️ Reglas de arquitectura verificadas con ArchUnit</b></summary>
@@ -169,7 +170,7 @@ src/main/java/com/co/bank/credit/loan_origination_system/
 ├── loanapplication/   Solicitud de crédito (módulo central)
 │   ├── domain/            LoanApplication, estados, CreditPolicy, eventos, amortización
 │   ├── application/       port/in, port/out, service
-│   └── infrastructure/    Adaptadores (fases 05 a 07)
+│   └── infrastructure/    config, in/rest, out/persistence, out/riskbureau
 ├── customer/          Cliente
 ├── creditproduct/     Producto de crédito
 ├── survey/            Encuesta de satisfacción
@@ -186,8 +187,9 @@ Cada módulo se divide en `domain`, `application` e `infrastructure`. Las prueba
 | Lenguaje | Java 25 |
 | Framework | Spring Boot 4.1.2 |
 | Build | Maven 3.10.1 (wrapper incluido) |
-| Pruebas | JUnit 6, AssertJ, ArchUnit 1.5.1 |
-| Próximas fases | Spring Data JPA, PostgreSQL, Cassandra, RabbitMQ, springdoc-openapi, Docker Compose |
+| API | Spring Web MVC, Jakarta Validation, springdoc-openapi 3.2.1 (Swagger UI) |
+| Pruebas | JUnit 6, AssertJ, MockMvc, ArchUnit 1.5.1 |
+| Próximas fases | Spring Data JPA, PostgreSQL, Cassandra, RabbitMQ, Docker Compose |
 
 ## ▶️ Cómo ejecutar
 
@@ -197,7 +199,47 @@ Requisito: JDK 25.
 ./mvnw clean verify
 ```
 
-Compila el proyecto y ejecuta las 384 pruebas: dominio, casos de uso con dobles de prueba en memoria y reglas de arquitectura. La API REST y la base de datos llegan en las fases 05 y 06.
+Compila el proyecto y ejecuta las 394 pruebas: dominio, casos de uso, reglas de arquitectura y la API de punta a punta.
+
+```bash
+./mvnw spring-boot:run
+```
+
+Arranca la API en `http://localhost:8080`. La documentación interactiva queda en [`/swagger-ui.html`](http://localhost:8080/swagger-ui.html). Para usar otro puerto: `./mvnw spring-boot:run -Dspring-boot.run.arguments=--server.port=8085`.
+
+> Mientras llega la fase 06, los datos se guardan en memoria y se pierden al detener la aplicación. La central de riesgo está simulada: el score son los tres últimos dígitos del documento (CC `1020304750` → 750; CC `1020304450` → 450, que recibe recomendación de negar).
+
+<details>
+<summary><b>🌐 Endpoints de la API v1</b></summary>
+
+| Método | Ruta | Acción |
+|---|---|---|
+| POST | `/api/v1/customers` | Registrar cliente |
+| GET | `/api/v1/customers/{id}` | Consultar cliente |
+| GET | `/api/v1/customers?documentType=CC&documentNumber=…` | Consultar cliente por documento |
+| POST | `/api/v1/credit-products` | Crear producto |
+| GET | `/api/v1/credit-products/{id}` | Consultar producto |
+| POST | `/api/v1/loan-applications` | Crear solicitud |
+| GET | `/api/v1/loan-applications/{id}` | Consultar solicitud |
+| GET | `/api/v1/loan-applications/{id}/payment-plan` | Consultar plan de pagos |
+| POST | `/api/v1/loan-applications/{id}/requirements` | Cargar requisito |
+| POST | `/api/v1/loan-applications/{id}/submission` | Radicar |
+| POST | `/api/v1/loan-applications/{id}/study-fee-payment` | Registrar pago del estudio |
+| POST | `/api/v1/loan-applications/{id}/risk-assessment` | Evaluar riesgo |
+| POST | `/api/v1/loan-applications/{id}/observations` | Observar |
+| POST | `/api/v1/loan-applications/{id}/remediation` | Subsanar |
+| POST | `/api/v1/loan-applications/{id}/review-resumption` | Reanudar estudio |
+| POST | `/api/v1/loan-applications/{id}/committee-escalation` | Escalar al comité |
+| POST | `/api/v1/loan-applications/{id}/approval` | Aprobar |
+| POST | `/api/v1/loan-applications/{id}/rejection` | Negar |
+| POST | `/api/v1/loan-applications/{id}/disbursement` | Desembolsar |
+| POST | `/api/v1/loan-applications/{id}/cancellation` | Cancelar |
+| POST | `/api/v1/loan-applications/expirations` | Vencer solicitudes sin subsanar |
+| POST | `/api/v1/surveys` | Responder encuesta |
+
+Errores: 400 datos inválidos, 404 no encontrado, 409 duplicado y 422 regla de negocio incumplida, con el código de la regla en `code`.
+
+</details>
 
 ## 📚 Documentación
 

@@ -22,8 +22,8 @@ Este roadmap muestra cómo evoluciona el Loan Origination System, fase por fase.
 | 03 | architecture/03-domain-testing | Pruebas unitarias del dominio y reglas de arquitectura | ✅ |
 | 04a | architecture/04a-use-cases-intake | `Survey`, casos de uso de cliente y producto, y de la solicitud hasta el pago del estudio | ✅ |
 | 04b | architecture/04b-use-cases-review | Casos de uso de evaluación, observaciones, decisión, desembolso, cancelación, consultas y encuesta | ✅ |
-| 05 | architecture/05-rest-adapter | API REST v1, DTOs, manejo de errores y Swagger | ⏳ |
-| 06 | architecture/06-persistence-adapters | PostgreSQL con Spring Data JPA, Cassandra para el seguimiento y `XxxConfig` con los `@Bean` | ⏳ |
+| 05 | architecture/05-rest-adapter | API REST v1, DTOs, manejo de errores, Swagger y adaptadores temporales en memoria | ✅ |
+| 06 | architecture/06-persistence-adapters | PostgreSQL con Spring Data JPA (reemplaza los adaptadores en memoria) y Cassandra para el seguimiento | ⏳ |
 | 07 | architecture/07-integrations | Central de riesgo simulada (REST), RabbitMQ, job de vencimiento y CSV | ⏳ |
 | 08 | architecture/08-packaging-deployment | Docker Compose, README final y colección Postman | ⏳ |
 
@@ -129,6 +129,40 @@ Se limita a lo visto en clase hasta la sesión 06.
 - 384 pruebas en total.
 - Quedan para fases posteriores: seguimiento (RF-19, Cassandra), notificaciones (RF-20, RabbitMQ), estadísticas (RF-22) y CSV (RF-23, RF-24).
 
-### 05 a 08
+### 05 — Adaptador REST
 
-Se detallan al iniciar cada fase. Los `XxxConfig` con `@Bean` entran en la fase 06, junto con los primeros adaptadores reales, porque sin adaptadores Spring no puede crear los servicios.
+Sigue el diseño de la clase 07 del curso (*Adapter In*).
+
+- Por módulo, en `infrastructure/in/rest`:
+  - `XxxController`: interfaz con la documentación de Swagger.
+  - `XxxControllerImpl`: implementación con `@RestController`.
+  - DTOs `record` de entrada (validados con Jakarta) y de salida, más un mapper estático.
+- `shared/infrastructure/web`:
+  - `Response<T>` con `Header`, el sobre común de las respuestas exitosas.
+  - `GenericController`: 200, 201 con cabecera `Location` y 204.
+  - `GlobalExceptionHandler` y `ErrorResponse`.
+- Códigos HTTP:
+
+| Situación | Código |
+|---|---|
+| DTO inválido, JSON mal formado, id con formato inválido, Value Object inválido | 400 |
+| Recurso inexistente | 404 |
+| Documento ya registrado, encuesta ya respondida | 409 |
+| Regla de negocio incumplida; el campo `code` dice cuál (`RN-12`, `RN-07`…) | 422 |
+
+- Las acciones del flujo son `POST` sobre subrecursos de la solicitud (`/submission`, `/risk-assessment`, `/approval`…) y responden 204. El estado se consulta con `GET /api/v1/loan-applications/{id}`.
+- Configuración:
+  - `XxxConfig` con `@Bean` por módulo: los servicios siguen sin anotaciones de Spring.
+  - `CreditPolicy` se lee de `app.credit-policy.*` en `application.properties`.
+  - El `Clock` usa la zona `app.time-zone` (America/Bogota).
+- Adaptadores temporales, para que la aplicación arranque y se pueda probar en Swagger antes de la fase 06:
+  - Repositorios en memoria por módulo, que la fase 06 reemplaza por JPA.
+  - Central de riesgo simulada: el score son los tres últimos dígitos del documento (CC 1020304750 → 750). La fase 07 la reemplaza por un cliente REST.
+  - Publicador de eventos que los escribe en el log. La fase 07 lo reemplaza por RabbitMQ.
+- Swagger UI en `/swagger-ui.html` y OpenAPI en `/v3/api-docs` (springdoc 3.2.1).
+- `LoanOriginationApiTest` recorre la API de punta a punta con MockMvc: flujo completo hasta la encuesta y cada tipo de error.
+- 394 pruebas en total.
+
+### 06 a 08
+
+Se detallan al iniciar cada fase.
