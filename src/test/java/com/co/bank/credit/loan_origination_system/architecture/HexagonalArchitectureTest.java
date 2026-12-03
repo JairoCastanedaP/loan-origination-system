@@ -8,6 +8,8 @@ import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
 
+import static com.tngtech.archunit.base.DescribedPredicate.alwaysTrue;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
@@ -70,7 +72,9 @@ class HexagonalArchitectureTest {
     static final ArchRule modulesDoNotShareAdapters = slices()
             .matching("com.co.bank.credit.loan_origination_system.(*).infrastructure..")
             .should().notDependOnEachOther()
-            .because("un módulo usa a otro a través de sus puertos, nunca de sus adaptadores")
+            .ignoreDependency(alwaysTrue(), resideInAPackage("..shared.infrastructure.."))
+            .because("un módulo usa a otro a través de sus puertos, nunca de sus adaptadores; "
+                    + "la infraestructura de shared (web, configuración) sí es común")
             .allowEmptyShould(true);
 
     @ArchTest
