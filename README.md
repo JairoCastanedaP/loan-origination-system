@@ -1,28 +1,209 @@
-# loan-origination-system
+<div align="center">
 
-Sistema de originación de créditos construido con **Arquitectura Hexagonal (Puertos y Adaptadores)** en Java y Spring Boot. Gestiona la solicitud de crédito desde la radicación hasta el desembolso: requisitos, evaluación de riesgo, observaciones, subsanación, pagos, seguimiento, encuestas y estadísticas.
+# 🏦 Loan Origination System
 
-> 🚧 Proyecto en construcción.
+**Sistema de originación de créditos con Arquitectura Hexagonal (Puertos y Adaptadores)**
 
-## Documentación
+Gestiona la solicitud de crédito desde la radicación hasta el desembolso: requisitos, pago del estudio, evaluación de riesgo, observaciones y subsanación, decisión del analista o del comité, plan de pagos y encuesta de satisfacción.
 
-- [Análisis de requerimientos](docs/01-analisis-de-requerimientos.md)
-- [Roadmap de entregas](docs/02-roadmap.md)
+![Java](https://img.shields.io/badge/Java-25-ED8B00?logo=openjdk&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.1.2-6DB33F?logo=springboot&logoColor=white)
+![Maven](https://img.shields.io/badge/Maven-3.10.1-C71A36?logo=apachemaven&logoColor=white)
+![JUnit](https://img.shields.io/badge/JUnit-6-25A162?logo=junit5&logoColor=white)
+![ArchUnit](https://img.shields.io/badge/ArchUnit-1.5.1-blue)
+![Pruebas](https://img.shields.io/badge/pruebas-384%20pasando-brightgreen)
+![Estado](https://img.shields.io/badge/estado-en%20construcci%C3%B3n-yellow)
 
-## Estructura
+</div>
+
+---
+
+Proyecto final del curso **Hexagonal Architecture with Java & Spring** (Galaxy Training, CURS-000631). La aplicación crece de adentro hacia afuera: primero el dominio y los casos de uso, que no dependen de ningún framework, y después los adaptadores que los conectan con el exterior.
+
+## 📊 Avance
+
+| Fase | Rama | Contenido | Estado |
+|---|---|---|---|
+| 00 | `architecture/00-project-foundation` | Proyecto base, requerimientos y roadmap | ✅ |
+| 01 | `architecture/01-domain-foundation` | `AggregateRoot`, eventos, validaciones, excepciones y VOs compartidos | ✅ |
+| 02 | `architecture/02-credit-domain` | Producto, cliente y solicitud de crédito con estados, política de crédito y plan de pagos | ✅ |
+| 02b | `architecture/02b-feature-packages` | Paquetes por módulo de negocio | ✅ |
+| 03 | `architecture/03-domain-testing` | Pruebas del dominio, casos límite y reglas de arquitectura (ArchUnit) | ✅ |
+| 04a | `architecture/04a-use-cases-intake` | Encuesta y casos de uso de radicación | ✅ |
+| 04b | `architecture/04b-use-cases-review` | Casos de uso de estudio, decisión, desembolso, vencimiento y consultas | ✅ |
+| 05 | `architecture/05-rest-adapter` | API REST v1, DTOs, manejo de errores y Swagger | ⏳ |
+| 06 | `architecture/06-persistence-adapters` | PostgreSQL (JPA), Cassandra y configuración de beans | ⏳ |
+| 07 | `architecture/07-integrations` | Central de riesgo simulada, RabbitMQ, job de vencimiento y CSV | ⏳ |
+| 08 | `architecture/08-packaging-deployment` | Docker Compose, colección Postman y cierre | ⏳ |
+
+El detalle de cada fase está en el [roadmap](docs/02-roadmap.md).
+
+## 🔄 Flujo del crédito
+
+```mermaid
+stateDiagram-v2
+    [*] --> DRAFT
+    DRAFT --> SUBMITTED: radicar
+    DRAFT --> CANCELLED: cancelar
+    SUBMITTED --> UNDER_REVIEW: pagar estudio
+    SUBMITTED --> CANCELLED: cancelar
+    UNDER_REVIEW --> OBSERVED: observar
+    OBSERVED --> REMEDIATED: subsanar
+    OBSERVED --> EXPIRED: plazo vencido
+    REMEDIATED --> UNDER_REVIEW: reanudar estudio
+    UNDER_REVIEW --> IN_COMMITTEE: monto > 50M
+    UNDER_REVIEW --> APPROVED: aprobar
+    UNDER_REVIEW --> REJECTED: negar
+    IN_COMMITTEE --> APPROVED: aprobar
+    IN_COMMITTEE --> REJECTED: negar
+    APPROVED --> DISBURSED: desembolsar
+    REJECTED --> [*]
+    DISBURSED --> [*]
+    EXPIRED --> [*]
+    CANCELLED --> [*]
+```
+
+1. El cliente crea la solicitud con producto, monto y plazo, carga los requisitos y la radica.
+2. Con el pago del estudio confirmado, la solicitud pasa a estudio.
+3. El sistema consulta el score, calcula la cuota y la capacidad de pago y emite una **recomendación automática** (`APPROVE` o `REJECT`, con sus motivos).
+4. El analista puede observar la solicitud. El cliente tiene 5 días para subsanar; si no lo hace, la solicitud vence.
+5. **La decisión final siempre es humana.** La toma el analista, o el comité si el monto supera 50.000.000 COP. Si se aparta de la recomendación, debe justificarla.
+6. Al aprobar se genera el plan de pagos. Después se registra el desembolso y el cliente responde la encuesta.
+
+<details>
+<summary><b>📏 Reglas de negocio principales</b></summary>
+
+| ID | Regla |
+|---|---|
+| RN-01 | Monto y plazo dentro de los límites del producto |
+| RN-02 | Solo se radica con todos los requisitos obligatorios del producto |
+| RN-03 | La solicitud pasa a estudio solo con el pago exacto de la tarifa de estudio |
+| RN-04 | Cuota fija con amortización francesa, usando la tasa mensual equivalente a la efectiva anual |
+| RN-05 | La cuota no puede superar el 40% del ingreso mensual |
+| RN-06 | Recomendación `APPROVE` solo con score ≥ 500 y RN-05 cumplida |
+| RN-07 | Los montos mayores a 50.000.000 COP los decide el comité |
+| RN-08 | 5 días calendario para subsanar una observación |
+| RN-09 / RN-09a | Negar exige motivo; apartarse de la recomendación exige justificación |
+| RN-11 | El cliente solo puede cancelar antes de que la solicitud entre a estudio |
+| RN-12 | Una sola solicitud abierta por cliente y producto |
+| RN-13 | Una encuesta por solicitud cerrada, con calificación de 1 a 5 |
+
+Los umbrales de RN-05 a RN-08 están reunidos en `CreditPolicy` para que sean configurables. La lista completa está en el [análisis de requerimientos](docs/01-analisis-de-requerimientos.md).
+
+</details>
+
+## 🧱 Arquitectura
+
+```mermaid
+flowchart LR
+    subgraph IN["Adaptadores de entrada"]
+        REST["REST + Swagger"]
+        JOB["Job de vencimiento"]
+    end
+    subgraph APP["Aplicación"]
+        PIN(["Puertos de entrada<br/>UseCase + Command/Query"])
+        SVC["Servicios"]
+        POUT(["Puertos de salida<br/>CommandPort / QueryPort"])
+    end
+    subgraph DOM["Dominio: Java puro"]
+        AGG["LoanApplication · CreditProduct<br/>Customer · Survey"]
+        POL["CreditPolicy · AmortizationCalculator"]
+    end
+    subgraph OUT["Adaptadores de salida"]
+        SQL[("PostgreSQL")]
+        CAS[("Cassandra")]
+        RISK["Central de riesgo"]
+        MQ["RabbitMQ"]
+    end
+    REST --> PIN
+    JOB --> PIN
+    PIN --> SVC
+    SVC --> DOM
+    SVC --> POUT
+    POUT -.-> SQL
+    POUT -.-> CAS
+    POUT -.-> RISK
+    POUT -.-> MQ
+```
+
+- **Dominio:** agregados con `create`/`reconstitute`, Value Objects inmutables con `of(...)`, estados con `transitionTo(...)` y eventos de dominio como `record`. No importa nada fuera de `java.*`.
+- **Aplicación:**
+  - Un puerto de entrada por caso de uso, con su `Command` o `Query`.
+  - Los puertos de salida separan escritura y lectura: `XxxCommandPort` trabaja con el agregado y `XxxQueryPort` devuelve vistas.
+  - Los servicios no tienen anotaciones de Spring y reciben un `Clock` para no depender de la hora del sistema.
+- **Infraestructura:** adaptadores y configuración de Spring. Es la única capa que conoce frameworks.
+
+<details>
+<summary><b>🛡️ Reglas de arquitectura verificadas con ArchUnit</b></summary>
+
+`HexagonalArchitectureTest` hace fallar el build si:
+
+- Una capa depende de otra en sentido contrario (infraestructura → aplicación → dominio).
+- El dominio usa algo distinto de `java.*` y del propio dominio.
+- La aplicación usa Spring, Jakarta, Hibernate o Lombok.
+- `shared` depende de un módulo de negocio, o un módulo usa los adaptadores o los servicios de otro.
+- Los eventos no son `record` que implementan `DomainEvent`, o los puertos no son interfaces.
+
+</details>
+
+## 🧩 Casos de uso
+
+<details>
+<summary><b>Ver los 22 casos de uso por módulo</b></summary>
+
+| Módulo | Casos de uso |
+|---|---|
+| customer | Registrar cliente (documento único), consultar por id y por documento |
+| creditproduct | Crear producto, consultar producto |
+| loanapplication | Crear solicitud (RN-12 y número `LOS-AAAA-NNNNNN`), cargar requisito, radicar, registrar pago |
+| loanapplication | Evaluar riesgo, observar, subsanar, reanudar estudio, escalar al comité, aprobar, negar |
+| loanapplication | Desembolsar, cancelar, vencer solicitudes sin subsanar, consultar solicitud y plan de pagos |
+| survey | Responder la encuesta |
+
+</details>
+
+## 📁 Estructura
 
 ```text
 src/main/java/com/co/bank/credit/loan_origination_system/
-├── loanapplication/   Solicitud de crédito: domain, application, infrastructure
+├── loanapplication/   Solicitud de crédito (módulo central)
+│   ├── domain/            LoanApplication, estados, CreditPolicy, eventos, amortización
+│   ├── application/       port/in, port/out, service
+│   └── infrastructure/    Adaptadores (fases 05 a 07)
 ├── customer/          Cliente
 ├── creditproduct/     Producto de crédito
 ├── survey/            Encuesta de satisfacción
-├── statistics/        Estadísticas y exportación CSV
-└── shared/            Núcleo común (AggregateRoot, VOs, excepciones, puertos compartidos)
+├── statistics/        Estadísticas y exportación CSV (pendiente)
+└── shared/            AggregateRoot, DomainEvent, VOs, excepciones y puertos comunes
 ```
 
-Cada módulo se divide en `domain` (Java puro), `application` (puertos y casos de uso) e `infrastructure` (adaptadores y configuración).
+Cada módulo se divide en `domain`, `application` e `infrastructure`. Las pruebas replican la misma estructura en `src/test/java`.
 
-## Autor
+## 🛠️ Tecnologías
 
-Jairo Alejandro Castañeda Pedraza
+| Componente | Tecnología |
+|---|---|
+| Lenguaje | Java 25 |
+| Framework | Spring Boot 4.1.2 |
+| Build | Maven 3.10.1 (wrapper incluido) |
+| Pruebas | JUnit 6, AssertJ, ArchUnit 1.5.1 |
+| Próximas fases | Spring Data JPA, PostgreSQL, Cassandra, RabbitMQ, springdoc-openapi, Docker Compose |
+
+## ▶️ Cómo ejecutar
+
+Requisito: JDK 25.
+
+```bash
+./mvnw clean verify
+```
+
+Compila el proyecto y ejecuta las 384 pruebas: dominio, casos de uso con dobles de prueba en memoria y reglas de arquitectura. La API REST y la base de datos llegan en las fases 05 y 06.
+
+## 📚 Documentación
+
+- [Análisis de requerimientos](docs/01-analisis-de-requerimientos.md): alcance, actores, requerimientos funcionales y no funcionales, reglas de negocio y modelo de dominio.
+- [Roadmap de entregas](docs/02-roadmap.md): fases, ramas y detalle de lo construido en cada una.
+
+## 👤 Autor
+
+**Jairo Alejandro Castañeda Pedraza**
