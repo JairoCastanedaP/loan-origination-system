@@ -3,13 +3,13 @@
 # =====================================================================================================
 #
 #  Docker Compose crea a partir de este archivo:
-#    - un CONTENEDOR por cada servicio (postgres, mysql, kafka, kafka-ui, app);
+#    - un CONTENEDOR por cada servicio (postgres, mysql, kafka, kafka-ui, risk-bureau, app);
 #    - una RED interna (loan-origination-system_default) donde los contenedores se encuentran por el
 #      nombre del servicio: la app llega a la base en "postgres:5432", no en "localhost";
 #    - los VOLÚMENES con nombre (postgres-data, mysql-data), que guardan los datos fuera del contenedor.
 #
 #  Uso:
-#    docker compose up -d                                    PostgreSQL, Kafka y Kafka UI (la API se corre con ./mvnw)
+#    docker compose up -d                                    PostgreSQL, Kafka, Kafka UI y la central de riesgo (la API se corre con ./mvnw)
 #    docker compose --profile mysql up -d                    lo anterior + MySQL
 #    docker compose --profile app up -d                      lo anterior + la API en contenedor
 #    APP_PROFILE=memory docker compose --profile app up -d app    cambiar el perfil de la API (sin reconstruir)
@@ -126,6 +126,28 @@ services:
       - kafka
 
   # ---------------------------------------------------------------------------------------------------
+  #  Central de riesgo simulada (RF-09): un servidor WireMock con los stubs de risk-bureau-stub/
+  # ---------------------------------------------------------------------------------------------------
+  #  GET http://localhost:8089/scores/1020304750 → {"score": 750, ...}: el score son los tres últimos dígitos
+  #  del documento. La usa el adaptador REST de la API (app.risk-bureau.mode=rest).
+  #  Para probar la resiliencia: docker compose stop risk-bureau → la evaluación responde 503 y, tras varias
+  #  fallas, el circuit breaker se abre (ver /actuator/health). docker compose start risk-bureau la recupera.
+  risk-bureau:
+    image: wiremock/wiremock:3.13.3-alpine
+    # --global-response-templating: las respuestas se calculan a partir de la petición (el documento)
+    command: ["--global-response-templating", "--disable-banner"]
+    # Los stubs se montan de solo lectura (:ro): WireMock lee mappings/ dentro de /home/wiremock
+    volumes:
+      - ./risk-bureau-stub:/home/wiremock:ro
+    ports:
+      - "127.0.0.1:8089:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8080/__admin/health || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # ---------------------------------------------------------------------------------------------------
   #  API (Spring Boot): se construye con el Dockerfile de esta carpeta
   # ---------------------------------------------------------------------------------------------------
   #  Una sola imagen para los tres perfiles. Dentro de la red de Docker los servicios se llaman por su
@@ -152,6 +174,9 @@ services:
       DB_NAME: ${DB_NAME:-loan_origination}
       DB_USERNAME: ${DB_USERNAME:-loan_app}
       DB_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en .env}
+      # Central de riesgo: rest = el contenedor risk-bureau; simulated = en proceso (sin red)
+      RISK_BUREAU_MODE: ${RISK_BUREAU_MODE:-rest}
+      RISK_BUREAU_URL: http://risk-bureau:8080
     # Mismo puerto que ./mvnw: no corras los dos a la vez, o cambia APP_PORT en .env
     ports:
       - "127.0.0.1:${APP_PORT:-8085}:8085"
@@ -165,6 +190,9 @@ services:
         condition: service_healthy
         required: false
       kafka:
+        condition: service_healthy
+        required: false
+      risk-bureau:
         condition: service_healthy
         required: false
 

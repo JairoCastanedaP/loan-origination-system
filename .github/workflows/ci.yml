@@ -4,12 +4,13 @@
 #
 #  Cada push o pull request recorre estas etapas; si una falla, las siguientes no corren:
 #
-#    1. build    Compila y ejecuta las 421 pruebas (unitarias, ArchUnit, contract tests con Testcontainers
+#    1. build    Compila y ejecuta todas las pruebas (unitarias, ArchUnit, contract tests con Testcontainers
 #                en PostgreSQL y MySQL) y verifica la cobertura mínima de JaCoCo (70 %).
 #    2. image    Construye la imagen Docker UNA sola vez y la escanea con Trivy: falla si tiene
 #                vulnerabilidades HIGH o CRITICAL que ya tengan corrección.
 #    3. e2e      Levanta esa misma imagen con docker compose en los perfiles postgres, mysql y memory
-#                (en paralelo) y ejecuta la colección de Bruno: 41 peticiones con sus aserciones.
+#                (en paralelo; los dos primeros con la central de riesgo REST) y ejecuta la colección de
+#                Bruno: 41 peticiones con sus aserciones.
 #    4. publish  Solo en main y en tags v*: publica en GitHub Container Registry la imagen ya probada.
 #    5. release  Solo en tags v*: crea el GitHub Release con el jar y las notas de los cambios.
 #
@@ -162,11 +163,13 @@ jobs:
             compose: --profile app up -d --no-build --wait --wait-timeout 240
           - profile: mysql
             compose: --profile app --profile mysql up -d --no-build --wait --wait-timeout 240
-          - profile: memory     # sin base de datos ni Kafka: solo el contenedor de la app
+          - profile: memory     # sin base de datos, Kafka ni central externa: solo el contenedor de la app
             compose: --profile app up -d --no-build --no-deps --wait --wait-timeout 240 app
     env:
       APP_PROFILE: ${{ matrix.profile }}
       KAFKA_ENABLED: ${{ matrix.profile == 'memory' && 'false' || 'true' }}
+      # postgres y mysql consultan la central de riesgo REST (contenedor WireMock); memory, la simulada en proceso
+      RISK_BUREAU_MODE: ${{ matrix.profile == 'memory' && 'simulated' || 'rest' }}
       DB_PASSWORD: ci-only-password   # contenedores efímeros del runner; no es una credencial real
     steps:
       - uses: actions/checkout@v7

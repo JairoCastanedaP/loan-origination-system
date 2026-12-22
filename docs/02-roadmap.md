@@ -258,7 +258,7 @@ Rama `architecture/09-integrations-packaging`. Se hace en cuatro partes, cada un
 **2. Pipeline CI/CD** ✅
 
 - `.github/workflows/ci.yml` en cinco etapas encadenadas:
-  1. **Build y pruebas:** `./mvnw clean verify` con las 421 pruebas y la cobertura de JaCoCo; publica los reportes y guarda el jar.
+  1. **Build y pruebas:** `./mvnw clean verify` con todas las pruebas y la cobertura de JaCoCo; publica los reportes y guarda el jar.
   2. **Imagen y escaneo:** construye la imagen una sola vez (Buildx con caché de GitHub) y la escanea con **Trivy**. El reporte completo va a la pestaña *Security* (SARIF) y el job falla si hay vulnerabilidades HIGH o CRITICAL que ya tengan corrección.
   3. **E2E:** matriz con los perfiles `postgres`, `mysql` y `memory`. Cada uno carga la imagen construida, levanta el entorno con `docker compose ... --wait` y ejecuta la colección de Bruno con su CLI. Publica el resultado en JUnit y HTML.
   4. **Publicación:** en `main` y en tags `v*` sube a **GitHub Container Registry** la misma imagen, sin reconstruirla, con los tags que calcula `docker/metadata-action`. Usa el `GITHUB_TOKEN`, sin secretos extra.
@@ -273,4 +273,23 @@ Rama `architecture/09-integrations-packaging`. Se hace en cuatro partes, cada un
   - Paquetes de Alpine (openssl, busybox): `apk upgrade --no-cache` en la etapa final del `Dockerfile` (la imagen pasa de 475 a 489 MB).
 - Verificación local: `actionlint` sin errores y el job E2E ensayado con los mismos comandos en los tres perfiles: 41/41 peticiones y 48/48 aserciones en cada uno.
 
-**3. Central de riesgo REST con Resilience4j** ⏳ · **4. CSV (RF-23 y RF-24)** ⏳
+**3. Central de riesgo REST con Resilience4j** ✅
+
+- **Central simulada como servicio real:** contenedor `risk-bureau` (WireMock 3.13) en `docker-compose.yml`, con los stubs de `risk-bureau-stub/mappings`:
+  - `GET /scores/{documento}` responde el score calculado con plantillas: los tres últimos dígitos del documento, igual que el adaptador simulado.
+  - Un documento sin tres dígitos finales responde 404 (sin historial).
+- **`RestRiskBureauAdapter`**, segundo adaptador del `RiskBureauPort`, con `RestClient`:
+  - Timeouts de conexión (1 s) y de lectura (2 s).
+  - **Retry** de Resilience4j: hasta 3 intentos con espera exponencial, solo ante fallas transitorias (sin conexión, timeout, 5xx).
+  - **Circuit breaker**: con 50 % de fallos en los últimos 10 intentos (mínimo 5) se abre 30 s y responde sin llamar; luego deja pasar 2 llamadas de prueba.
+  - Hacia la aplicación solo salen excepciones del puerto: `RiskBureauUnavailableException` (503, `RISK_BUREAU_UNAVAILABLE`) y `CreditHistoryNotFoundException` (404). El caso de uso no sabe que hay HTTP.
+  - `ServiceUnavailableException` en `shared` permite al manejador global responder 503 sin depender del módulo de solicitudes (regla de ArchUnit).
+- **Plug & Play:** `app.risk-bureau.mode` (`RISK_BUREAU_MODE`) elige `simulated` o `rest` en `RiskBureauConfig`. Con `./mvnw` el modo por defecto es `simulated`; la API en contenedor usa `rest`.
+- **Observabilidad:** el estado del circuito aparece en `/actuator/health` sin marcar la app como caída, y además en `/actuator/circuitbreakers`, `/actuator/retries` y en las métricas.
+- **Pruebas** (17 nuevas, 438 en total):
+  - `RiskBureauPortContractTest`: la misma suite contra el adaptador simulado y contra el REST con WireMock cargando los stubs de `risk-bureau-stub` (prueba también la central simulada).
+  - `RestRiskBureauAdapterResilienceTest`, con la configuración real de Resilience4j: reintento hasta recuperarse, 3 intentos y 503, timeout de lectura, 404 sin reintento ni falla registrada, y circuito abierto que rechaza sin llamar.
+  - `RiskBureauUnavailableApiTest`: con la central caída, la API responde 503 y la solicitud no cambia de estado.
+- **CI:** el E2E de los perfiles `postgres` y `mysql` usa la central REST; `memory` usa la simulada.
+
+**4. CSV (RF-23 y RF-24)** ⏳

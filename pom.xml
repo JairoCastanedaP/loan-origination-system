@@ -21,6 +21,8 @@
 		<!-- Versiones corregidas de librerías de compresión que trae kafka-clients (las detectó Trivy en el CI) -->
 		<snappy-java.version>1.1.10.12</snappy-java.version>
 		<lz4-java.version>1.11.4</lz4-java.version>
+		<resilience4j.version>2.4.0</resilience4j.version>
+		<wiremock.version>3.13.3</wiremock.version>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -42,6 +44,27 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-actuator</artifactId>
+		</dependency>
+		<!-- Cliente HTTP (RestClient) para la central de riesgo REST -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-restclient</artifactId>
+		</dependency>
+		<!-- Resiliencia de la llamada a la central: reintentos y circuit breaker, con métricas y health en Actuator -->
+		<dependency>
+			<groupId>io.github.resilience4j</groupId>
+			<artifactId>resilience4j-spring-boot4</artifactId>
+			<version>${resilience4j.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>io.github.resilience4j</groupId>
+			<artifactId>resilience4j-circuitbreaker</artifactId>
+			<version>${resilience4j.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>io.github.resilience4j</groupId>
+			<artifactId>resilience4j-retry</artifactId>
+			<version>${resilience4j.version}</version>
 		</dependency>
 		<dependency>
 			<groupId>org.postgresql</groupId>
@@ -98,6 +121,13 @@
 			<groupId>com.tngtech.archunit</groupId>
 			<artifactId>archunit-junit5</artifactId>
 			<version>${archunit.version}</version>
+			<scope>test</scope>
+		</dependency>
+		<!-- Servidor HTTP falso para probar el adaptador REST de la central de riesgo -->
+		<dependency>
+			<groupId>org.wiremock</groupId>
+			<artifactId>wiremock-standalone</artifactId>
+			<version>${wiremock.version}</version>
 			<scope>test</scope>
 		</dependency>
 	</dependencies>
