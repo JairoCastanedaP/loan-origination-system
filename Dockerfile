@@ -85,7 +85,7 @@ RUN java -Djarmode=tools -jar application.jar extract --layers --destination ext
 #             "FROM alpine" aparte: el sufijo del tag elige la variante del sistema operativo. La imagen
 #             eclipse-temurin:25-jre-alpine ya hace internamente FROM alpine y le agrega Java (se puede ver
 #             con: docker image inspect eclipse-temurin:25-jre-alpine).
-#   Con la variante Ubuntu (25-jre) la imagen pesaba 636 MB; con Alpine pesa 475 MB y trae wget para
+#   Con la variante Ubuntu (25-jre) la imagen pesaba 636 MB; con Alpine pesa unos 490 MB y trae wget para
 #   el healthcheck.
 FROM eclipse-temurin:25-jre-alpine
 
@@ -97,13 +97,19 @@ LABEL org.opencontainers.image.title="loan-origination-system" \
 
 WORKDIR /app
 
-# --- Paso 2.1 · Usuario sin privilegios -------------------------------------------------------------
+# --- Paso 2.1 · Parches de seguridad del sistema operativo -----------------------------------------
+# La imagen base se publica cada cierto tiempo; entre una publicación y otra Alpine corrige paquetes
+# (openssl, busybox...). apk upgrade los instala ya. --no-cache no deja el índice de paquetes en la imagen.
+# El escaneo de Trivy en el CI detecta si falta alguno.
+RUN apk upgrade --no-cache
+
+# --- Paso 2.2 · Usuario sin privilegios -------------------------------------------------------------
 # Por defecto los contenedores corren como root. Se crea el grupo y el usuario "app":
 #   -S = de sistema    -G app = en el grupo app    -H = sin carpeta personal
 # Si alguien comprometiera la API, no tendría permisos de root dentro del contenedor.
 RUN addgroup -S app && adduser -S -G app -H app
 
-# --- Paso 2.2 · Copiar las capas de la etapa 1, de la más estable a la que más cambia ---------------
+# --- Paso 2.3 · Copiar las capas de la etapa 1, de la más estable a la que más cambia ---------------
 # Cada COPY es una capa de la imagen final. Al cambiar tu código solo cambia la última, así que
 # reconstruir, subir al registro (CI) o descargar una nueva versión mueve KB y no 100 MB.
 COPY --from=build /workspace/extracted/dependencies/          ./
@@ -111,28 +117,28 @@ COPY --from=build /workspace/extracted/spring-boot-loader/    ./
 COPY --from=build /workspace/extracted/snapshot-dependencies/ ./
 COPY --from=build /workspace/extracted/application/           ./
 
-# --- Paso 2.3 · Desde aquí todo corre como el usuario "app" -----------------------------------------
+# --- Paso 2.4 · Desde aquí todo corre como el usuario "app" -----------------------------------------
 USER app
 
-# --- Paso 2.4 · Puerto de la API --------------------------------------------------------------------
+# --- Paso 2.5 · Puerto de la API --------------------------------------------------------------------
 # EXPOSE solo DOCUMENTA el puerto que escucha la app. No lo abre hacia tu equipo: eso lo hace
 # docker-compose.yml con "ports:" (o docker run -p 8085:8085).
 EXPOSE 8085
 
-# --- Paso 2.5 · Opciones de la JVM ------------------------------------------------------------------
+# --- Paso 2.6 · Opciones de la JVM ------------------------------------------------------------------
 # MaxRAMPercentage=75: la JVM usa hasta el 75 % de la memoria asignada al CONTENEDOR (no la del equipo).
 # ExitOnOutOfMemoryError: si se queda sin memoria, la JVM termina en lugar de seguir viva en mal estado,
 #   y Docker o el orquestador pueden reiniciarla.
 ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError"
 
-# --- Paso 2.6 · Healthcheck: ¿la API está sana? -----------------------------------------------------
+# --- Paso 2.7 · Healthcheck: ¿la API está sana? -----------------------------------------------------
 # Cada 10 s Docker consulta /actuator/health (Spring Boot Actuator incluye el estado de la base de datos).
 # El estado del contenedor pasa de "starting" a "healthy", o a "unhealthy" tras 5 fallos seguidos; se ve
 # en docker ps. start-period=40s: margen para que Spring arranque sin contar fallos.
 HEALTHCHECK --interval=10s --timeout=3s --start-period=40s --retries=5 \
     CMD wget -q -O /dev/null http://localhost:8085/actuator/health || exit 1
 
-# --- Paso 2.7 · Comando de arranque -----------------------------------------------------------------
+# --- Paso 2.8 · Comando de arranque -----------------------------------------------------------------
 # Forma de lista (exec form): java es el proceso principal del contenedor (PID 1) y recibe directamente
 # la señal de "docker stop", así Spring cierra ordenadamente las conexiones a la base y a Kafka.
 # application.jar quedó en /app (capa application/) y encuentra las librerías en /app/lib/ gracias a
