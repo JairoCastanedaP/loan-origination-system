@@ -1,5 +1,8 @@
 # Infraestructura de la aplicación: PostgreSQL, Kafka y Kafka UI. Uso: docker compose up -d
 # MySQL es opcional (perfil mysql de la app): docker compose --profile mysql up -d
+# La API en contenedor también es opcional: docker compose --profile app up -d
+#   El perfil de la API se elige al arrancar, sin reconstruir la imagen:
+#   APP_PROFILE=postgres | mysql | memory  (variable de entorno o archivo .env)
 # Lee las credenciales del archivo .env (plantilla: .env.example).
 name: loan-origination-system
 
@@ -57,6 +60,11 @@ services:
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
     ports:
       - "127.0.0.1:9092:9092"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server kafka:29092 > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
 
   # Consola web para ver los tópicos y mensajes: http://localhost:7086
   kafka-ui:
@@ -68,6 +76,38 @@ services:
       - "127.0.0.1:7086:8080"
     depends_on:
       - kafka
+
+  # API (Spring Boot). Una sola imagen para los tres perfiles; dentro de la red de Docker los
+  # servicios se llaman por su nombre (postgres, mysql, kafka), no por localhost.
+  app:
+    build: .
+    image: loan-origination-system:local
+    profiles: ["app"]
+    environment:
+      SPRING_PROFILES_ACTIVE: ${APP_PROFILE:-postgres}
+      TZ: America/Bogota            # hora de los logs; los datos se guardan en UTC
+      KAFKA_ENABLED: ${KAFKA_ENABLED:-true}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      DB_HOST: postgres
+      DB_PORT: 5432
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      DB_NAME: ${DB_NAME:-loan_origination}
+      DB_USERNAME: ${DB_USERNAME:-loan_app}
+      DB_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en .env}
+    ports:
+      - "127.0.0.1:${APP_PORT:-8085}:8085"
+    # Opcionales: la app espera a cada servicio solo si está levantado (con memory no necesita base)
+    depends_on:
+      postgres:
+        condition: service_healthy
+        required: false
+      mysql:
+        condition: service_healthy
+        required: false
+      kafka:
+        condition: service_healthy
+        required: false
 
 volumes:
   postgres-data:

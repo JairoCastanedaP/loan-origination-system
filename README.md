@@ -41,7 +41,7 @@ Proyecto final del curso **Hexagonal Architecture with Java & Spring** (Galaxy T
 | 06 | `architecture/06-persistence-adapters` | PostgreSQL (JPA), seguimiento de estados y estadísticas | ✅ |
 | 07 | `architecture/07-integrations` | Eventos a Kafka, notificaciones y job de vencimiento | ✅ |
 | 08 | `architecture/08-rubric-alignment` | Rúbrica: transacciones con decorador, consumidor idempotente, contract test con Testcontainers, JaCoCo, Actuator, CI y MySQL como segunda base | ✅ |
-| 09 | — | Central de riesgo REST, CSV e imagen Docker de la app | ⏳ |
+| 09 | `architecture/09-integrations-packaging` | Imagen Docker de la app ✅, CI/CD, central de riesgo REST y CSV | 🚧 |
 
 El detalle de cada fase está en el [roadmap](docs/02-roadmap.md).
 
@@ -202,7 +202,7 @@ Cada módulo se divide en `domain`, `application` e `infrastructure`. Las prueba
 | Observabilidad y CI | Spring Boot Actuator, GitHub Actions |
 | Persistencia | Spring Data JPA, Hibernate, PostgreSQL 16 o MySQL 8.4 (por perfil) |
 | Mensajería | Spring for Apache Kafka, Kafka 3.9 (KRaft) y Kafka UI |
-| Infraestructura local | Docker Compose |
+| Contenedores | Docker (imagen multi-stage de la API) y Docker Compose |
 
 ## ▶️ Cómo ejecutar
 
@@ -233,6 +233,24 @@ La documentación interactiva queda en [`http://localhost:8085/swagger-ui.html`]
 | Libre inversión (24% E.A., 1M a 100M, 12 a 60 meses) | `11111111-1111-4111-8111-111111111111` |
 | Vehículo (19,5% E.A., 5M a 150M, 12 a 72 meses) | `22222222-2222-4222-8222-222222222222` |
 
+**Alternativa: todo en contenedores.** La API también corre como contenedor; un solo comando levanta la API, PostgreSQL y Kafka (la imagen se construye la primera vez):
+
+```bash
+docker compose --profile app up -d
+```
+
+El perfil se elige al arrancar, sin reconstruir la imagen (`postgres` por defecto):
+
+```bash
+APP_PROFILE=memory docker compose --profile app up -d app
+```
+
+```bash
+APP_PROFILE=mysql docker compose --profile app --profile mysql up -d
+```
+
+También se puede fijar en `.env` con `APP_PROFILE=...`. Antes de usar el contenedor, detén la API que corre con `./mvnw`, porque las dos usan el puerto 8085 (o cambia `APP_PORT`).
+
 En [Kafka UI](http://localhost:7086) se ven los mensajes del tópico `loan-application-events`: cada cambio de la solicitud se publica ahí, y el consumidor de notificaciones escribe en el log el aviso al cliente (RF-20). El job de vencimiento (RF-13) corre cada hora.
 
 La central de riesgo está simulada: el score son los tres últimos dígitos del documento. Por ejemplo, CC `1020304750` da 750 y CC `1020304450` da 450, que recibe recomendación de negar.
@@ -262,6 +280,7 @@ Ejecuta las 421 pruebas y verifica que la cobertura de domain y application sea 
 - Con MySQL en lugar de PostgreSQL (puerto 3307): `docker compose --profile mysql up -d` y luego `./mvnw spring-boot:run -Dspring-boot.run.profiles=mysql`
 - Otro puerto: `SERVER_PORT=9090 ./mvnw spring-boot:run`
 - Empezar con la base de datos vacía: `docker compose down -v` y luego `docker compose up -d`
+- Construir solo la imagen: `docker build -t loan-origination-system .`
 
 </details>
 
@@ -330,6 +349,7 @@ Monitoreo (Actuator): `GET /actuator/health` (app y PostgreSQL), `/actuator/info
    - MySQL en lugar de PostgreSQL (`docker compose --profile mysql up -d`): `java -jar target/loan-origination-system-0.0.1-SNAPSHOT.jar --spring.profiles.active=mysql`
    - Persistencia en memoria y sin Kafka: `java -jar target/loan-origination-system-0.0.1-SNAPSHOT.jar --spring.profiles.active=memory`
    - PostgreSQL sin Kafka: `KAFKA_ENABLED=false java -jar target/loan-origination-system-0.0.1-SNAPSHOT.jar`
+   - Con la API en contenedor, la misma imagen y otro perfil: `APP_PROFILE=memory docker compose --profile app up -d app`
 3. Repetir el flujo: los casos de uso son los mismos, solo cambian los adaptadores.
 4. Ejecutar el contract test, que pasa contra la implementación en memoria y contra el mismo adaptador JPA en PostgreSQL y en MySQL: `./mvnw test -Dtest='*ContractTest'`
 

@@ -1,0 +1,16 @@
+# Solo entra al contexto de construcción lo necesario para compilar.
+# .env nunca debe quedar dentro de la imagen: las credenciales llegan como variables de entorno.
+.env
+.env.*
+.git
+.github
+.idea
+.vscode
+target
+docs
+api-requests
+*.md
+docker-compose.yml
+Dockerfile
+.dockerignore
+.mvn/wrapper/maven-wrapper.jar
