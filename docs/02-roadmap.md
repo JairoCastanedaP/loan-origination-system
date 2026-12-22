@@ -32,7 +32,7 @@ Este roadmap muestra cómo evoluciona el Loan Origination System, fase por fase.
 
 ### 00 — Proyecto base
 
-- Proyecto generado con Spring Initializr: Maven, Java 25, Spring Boot 4.1.2, `groupId` `com.co.bank.credit`, `artifactId` `loan-origination-system`.
+- Proyecto generado con Spring Initializr: Maven, Java 25, Spring Boot 4.1.2 (luego 4.1.4, en la fase 09), `groupId` `com.co.bank.credit`, `artifactId` `loan-origination-system`.
 - Dependencias mínimas: Spring Web MVC y Validation. Cada dependencia de infraestructura entra en la fase que la usa.
 - Paquete base `com.co.bank.credit.loan_origination_system` con las carpetas `domain`, `application` e `infrastructure` (reorganizado por módulo en la fase 02b).
 - Documentos `01-analisis-de-requerimientos.md` y `02-roadmap.md`.
@@ -253,4 +253,24 @@ Rama `architecture/09-integrations-packaging`. Se hace en cuatro partes, cada un
   - Kafka tiene healthcheck, para que la API no arranque antes que el broker.
 - Verificación: con la misma imagen se ejecutó la colección completa de Bruno (41 peticiones) con los perfiles `postgres`, `mysql` y `memory`, con las respuestas esperadas.
 
-**2. Pipeline CI/CD** ⏳ · **3. Central de riesgo REST con Resilience4j** ⏳ · **4. CSV (RF-23 y RF-24)** ⏳
+- Después, el `Dockerfile`, el `.dockerignore` y el `docker-compose.yml` se documentaron paso a paso (qué hace cada instrucción y por qué).
+
+**2. Pipeline CI/CD** ✅
+
+- `.github/workflows/ci.yml` en cinco etapas encadenadas:
+  1. **Build y pruebas:** `./mvnw clean verify` con las 421 pruebas y la cobertura de JaCoCo; publica los reportes y guarda el jar.
+  2. **Imagen y escaneo:** construye la imagen una sola vez (Buildx con caché de GitHub) y la escanea con **Trivy**. El reporte completo va a la pestaña *Security* (SARIF) y el job falla si hay vulnerabilidades HIGH o CRITICAL que ya tengan corrección.
+  3. **E2E:** matriz con los perfiles `postgres`, `mysql` y `memory`. Cada uno carga la imagen construida, levanta el entorno con `docker compose ... --wait` y ejecuta la colección de Bruno con su CLI. Publica el resultado en JUnit y HTML.
+  4. **Publicación:** en `main` y en tags `v*` sube a **GitHub Container Registry** la misma imagen, sin reconstruirla, con los tags que calcula `docker/metadata-action`. Usa el `GITHUB_TOKEN`, sin secretos extra.
+  5. **Release:** en tags `v*` crea el **GitHub Release** con el jar y notas generadas desde los commits.
+- Permisos mínimos por job, `concurrency` para cancelar ejecuciones viejas de la misma rama y actions de terceros fijadas por SHA (Dependabot las actualiza).
+- `.github/workflows/codeql.yml`: **CodeQL** con las consultas `security-extended` en cada push y PR a `main`/`develop` y cada lunes.
+- `.github/dependabot.yml`: PRs semanales hacia `develop` para Maven (parches y menores agrupados), el `Dockerfile`, `docker-compose.yml` y las actions.
+- **Aserciones en la colección de Bruno:** las 41 peticiones validan el código HTTP esperado y, en las clave, la recomendación (`APPROVE`, `REJECT`) o la regla (`RN-01`, `RN-02`, `RN-09a`): 48 aserciones. La petición de salud ya no tiene el puerto fijo (variable `HOST_URL`).
+- **Lo que encontró el escaneo** y se corrigió antes de activar la compuerta (19 hallazgos HIGH/CRITICAL corregibles → 0):
+  - Tomcat 11.0.27 (una CRITICAL): Spring Boot 4.1.2 → **4.1.4**, que trae Tomcat 11.0.30. Las 421 pruebas siguen pasando.
+  - `snappy-java` y `lz4-java`, que llegan con `kafka-clients`: versiones corregidas en `dependencyManagement` del `pom.xml`.
+  - Paquetes de Alpine (openssl, busybox): `apk upgrade --no-cache` en la etapa final del `Dockerfile` (la imagen pasa de 475 a 489 MB).
+- Verificación local: `actionlint` sin errores y el job E2E ensayado con los mismos comandos en los tres perfiles: 41/41 peticiones y 48/48 aserciones en cada uno.
+
+**3. Central de riesgo REST con Resilience4j** ⏳ · **4. CSV (RF-23 y RF-24)** ⏳

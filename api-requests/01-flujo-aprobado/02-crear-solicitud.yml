@@ -25,6 +25,10 @@ runtime:
         if (res.getStatus() === 201) {
           bru.setVar("LOAN_ID", body.data.id);
         }
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "201"
 
 docs: |-
   RF-04 y RF-05. Libre inversión por 10.000.000 a 24 meses. Guarda el id en LOAN_ID.

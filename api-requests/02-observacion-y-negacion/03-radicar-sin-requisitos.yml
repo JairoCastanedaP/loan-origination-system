@@ -8,6 +8,15 @@ http:
   url: "{{BASE_URL}}/loan-applications/{{LOAN_ID}}/submission"
   auth: inherit
 
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "422"
+    - expression: res.body.code
+      operator: eq
+      value: '"RN-02"'
+
 docs: |-
   Error esperado: 422 con code RN-02 (faltan requisitos).
 

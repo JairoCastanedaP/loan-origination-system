@@ -20,6 +20,12 @@ http:
       }
   auth: inherit
 
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "409"
+
 docs: |-
   409: ejecuta antes una de las carpetas 01 o 02 para que DOCUMENT ya exista.
 

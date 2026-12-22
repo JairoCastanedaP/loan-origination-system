@@ -7,11 +7,12 @@
 Gestiona la solicitud de crédito desde la radicación hasta el desembolso: requisitos, pago del estudio, evaluación de riesgo, observaciones y subsanación, decisión del analista o del comité, plan de pagos y encuesta de satisfacción.
 
 ![Java](https://img.shields.io/badge/Java-25-ED8B00?logo=openjdk&logoColor=white)
-![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.1.2-6DB33F?logo=springboot&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.1.4-6DB33F?logo=springboot&logoColor=white)
 ![Maven](https://img.shields.io/badge/Maven-3.10.1-C71A36?logo=apachemaven&logoColor=white)
 ![JUnit](https://img.shields.io/badge/JUnit-6-25A162?logo=junit5&logoColor=white)
 ![ArchUnit](https://img.shields.io/badge/ArchUnit-1.5.1-blue)
-[![CI](https://github.com/JairoCastanedaP/loan-origination-system/actions/workflows/ci.yml/badge.svg)](https://github.com/JairoCastanedaP/loan-origination-system/actions/workflows/ci.yml)
+[![CI/CD](https://github.com/JairoCastanedaP/loan-origination-system/actions/workflows/ci.yml/badge.svg)](https://github.com/JairoCastanedaP/loan-origination-system/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/JairoCastanedaP/loan-origination-system/actions/workflows/codeql.yml/badge.svg)](https://github.com/JairoCastanedaP/loan-origination-system/actions/workflows/codeql.yml)
 ![Pruebas](https://img.shields.io/badge/pruebas-421%20pasando-brightgreen)
 ![Cobertura](https://img.shields.io/badge/cobertura%20domain%2Bapplication-94%25-brightgreen)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
@@ -41,7 +42,7 @@ Proyecto final del curso **Hexagonal Architecture with Java & Spring** (Galaxy T
 | 06 | `architecture/06-persistence-adapters` | PostgreSQL (JPA), seguimiento de estados y estadísticas | ✅ |
 | 07 | `architecture/07-integrations` | Eventos a Kafka, notificaciones y job de vencimiento | ✅ |
 | 08 | `architecture/08-rubric-alignment` | Rúbrica: transacciones con decorador, consumidor idempotente, contract test con Testcontainers, JaCoCo, Actuator, CI y MySQL como segunda base | ✅ |
-| 09 | `architecture/09-integrations-packaging` | Imagen Docker de la app ✅, CI/CD, central de riesgo REST y CSV | 🚧 |
+| 09 | `architecture/09-integrations-packaging` | Imagen Docker de la app ✅, CI/CD ✅, central de riesgo REST y CSV | 🚧 |
 
 El detalle de cada fase está en el [roadmap](docs/02-roadmap.md).
 
@@ -195,11 +196,12 @@ Cada módulo se divide en `domain`, `application` e `infrastructure`. Las prueba
 | Componente | Tecnología |
 |---|---|
 | Lenguaje | Java 25 |
-| Framework | Spring Boot 4.1.2 |
+| Framework | Spring Boot 4.1.4 |
 | Build | Maven 3.10.1 (wrapper incluido) |
 | API | Spring Web MVC, Jakarta Validation, springdoc-openapi 3.2.1 (Swagger UI) |
 | Pruebas | JUnit 6, AssertJ, Mockito, MockMvc, Testcontainers, ArchUnit 1.5.1, JaCoCo 0.8.15 |
-| Observabilidad y CI | Spring Boot Actuator, GitHub Actions |
+| Observabilidad | Spring Boot Actuator |
+| CI/CD y seguridad | GitHub Actions, GitHub Container Registry, Trivy, CodeQL, Dependabot, Bruno CLI |
 | Persistencia | Spring Data JPA, Hibernate, PostgreSQL 16 o MySQL 8.4 (por perfil) |
 | Mensajería | Spring for Apache Kafka, Kafka 3.9 (KRaft) y Kafka UI |
 | Contenedores | Docker (imagen multi-stage de la API) y Docker Compose |
@@ -255,7 +257,7 @@ En [Kafka UI](http://localhost:7086) se ven los mensajes del tópico `loan-appli
 
 La central de riesgo está simulada: el score son los tres últimos dígitos del documento. Por ejemplo, CC `1020304750` da 750 y CC `1020304450` da 450, que recibe recomendación de negar.
 
-**Colección de peticiones.** La carpeta [`api-requests/`](api-requests) tiene el flujo listo para ejecutar con [Bruno](https://www.usebruno.com), un cliente de APIs de código abierto. En Bruno: *Open Collection* → elegir la carpeta `api-requests`. Las peticiones de cada carpeta se ejecutan en orden y guardan solas los ids que necesitan las siguientes.
+**Colección de peticiones.** La carpeta [`api-requests/`](api-requests) tiene el flujo listo para ejecutar con [Bruno](https://www.usebruno.com), un cliente de APIs de código abierto. En Bruno: *Open Collection* → elegir la carpeta `api-requests`. Las peticiones de cada carpeta se ejecutan en orden y guardan solas los ids que necesitan las siguientes. Cada petición tiene aserciones (código HTTP esperado y, en las clave, la recomendación o la regla de negocio), así que la colección también sirve como prueba de punta a punta: el pipeline la ejecuta con la CLI de Bruno (`npx @usebruno/cli run -r` dentro de `api-requests`).
 
 | Carpeta | Qué muestra |
 |---|---|
@@ -328,6 +330,48 @@ Monitoreo (Actuator): `GET /actuator/health` (app y PostgreSQL), `/actuator/info
 
 </details>
 
+## 🚀 CI/CD
+
+Cada push o pull request ejecuta el pipeline de [`.github/workflows/ci.yml`](.github/workflows/ci.yml). La imagen se construye **una sola vez**; lo que se publica es exactamente lo que pasó el escaneo y las pruebas de punta a punta.
+
+```mermaid
+flowchart LR
+    A[Push o PR] --> B[Build y pruebas<br/>421 pruebas · JaCoCo ≥ 70 %]
+    B --> C[Imagen Docker<br/>construida una vez]
+    C --> D[Trivy<br/>HIGH/CRITICAL corregibles = falla]
+    D --> E1[E2E postgres]
+    D --> E2[E2E mysql]
+    D --> E3[E2E memory]
+    E1 & E2 & E3 --> F{main o tag v*}
+    F -->|sí| G[Publicar en GHCR]
+    G -->|tag v*| H[GitHub Release<br/>jar + notas]
+```
+
+| Etapa | Qué hace | Cuándo |
+|---|---|---|
+| Build y pruebas | `./mvnw clean verify`: unitarias, ArchUnit, contract tests con Testcontainers (PostgreSQL y MySQL) y cobertura | Siempre |
+| Imagen y escaneo | Construye el `Dockerfile` con caché y la escanea con **Trivy**; los hallazgos van a la pestaña *Security* | Siempre |
+| E2E | Levanta la imagen con `docker compose` en los perfiles `postgres`, `mysql` y `memory` (en paralelo) y ejecuta la colección de Bruno: 41 peticiones, 48 aserciones | Siempre |
+| Publicación | Sube la imagen a `ghcr.io/jairocastanedap/loan-origination-system` (`latest` y `sha-…`; en un tag, también `1.2.3` y `1.2`) | Push a `main` y tags `v*` |
+| Release | Crea el GitHub Release con el jar y las notas generadas desde los commits | Tags `v*` |
+
+Además:
+- **CodeQL** ([`codeql.yml`](.github/workflows/codeql.yml)) analiza el código Java en cada push y PR a `main`/`develop` y cada lunes.
+- **Dependabot** ([`dependabot.yml`](.github/dependabot.yml)) abre cada semana PRs hacia `develop` con las versiones nuevas de Maven, de las imágenes de Docker y de las actions.
+
+Publicar una versión:
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+Usar la imagen publicada, sin compilar nada:
+
+```bash
+docker pull ghcr.io/jairocastanedap/loan-origination-system:latest
+```
+
 ## ✅ Cumplimiento de la rúbrica
 
 | Criterio | Dónde está |
@@ -339,7 +383,7 @@ Monitoreo (Actuator): `GET /actuator/health` (app y PostgreSQL), `/actuator/info
 | **Driven** (2) | JPA con entidades y mappers propios, que funciona sobre PostgreSQL o MySQL; los eventos salen por `PublishDomainEventsPort` y se publican en Kafka |
 | **Plug & Play** (2) | Perfiles `postgres` ↔ `mysql` ↔ `memory` (todos los puertos de persistencia) y `KAFKA_ENABLED=true/false`, sin recompilar (ver abajo) |
 | **Testing** (3) | Dominio sin Spring, servicios con fakes, API con MockMvc, Kafka con mocks, **contract test** del puerto de clientes que heredan la implementación en memoria y la JPA (PostgreSQL y MySQL con **Testcontainers**), **ArchUnit** y **JaCoCo 94 %** |
-| **Otros** (2) | CQRS (puertos de comando y de consulta separados), patrón Decorator para transacciones, observabilidad con **Actuator**, resiliencia con reintentos y DLT, y **CI con GitHub Actions** (build, pruebas y cobertura) |
+| **Otros** (2) | CQRS (puertos de comando y de consulta separados), patrón Decorator para transacciones, observabilidad con **Actuator**, resiliencia con reintentos y DLT, y **CI/CD con GitHub Actions**: pruebas, imagen escaneada con Trivy, E2E con Bruno en los tres perfiles, publicación en GHCR y releases por tag, más CodeQL y Dependabot |
 
 <details>
 <summary><b>🔌 Demostración de Plug &amp; Play</b></summary>
@@ -361,7 +405,7 @@ PostgreSQL y MySQL usan **un solo adaptador JPA** por agregado: en hexagonal el 
 
 - [Análisis de requerimientos](docs/01-analisis-de-requerimientos.md): alcance, actores, requerimientos funcionales y no funcionales, reglas de negocio y modelo de dominio.
 - [Roadmap de entregas](docs/02-roadmap.md): fases, ramas y detalle de lo construido en cada una.
-- [Presentación](docs/sustentacion-loan-origination-system.pptx): 20 diapositivas con el caso, el hexágono en detalle (puertos, adaptadores y dobles de prueba), las decisiones por capa y el guion de la demo en las notas del orador.
+- [Presentación](docs/sustentacion-loan-origination-system.pptx): 22 diapositivas con el caso, el hexágono en detalle (puertos, adaptadores y dobles de prueba), las decisiones por capa, Docker, el pipeline de CI/CD y el guion de la demo en las notas del orador.
 
 ## 🙏 Créditos
 

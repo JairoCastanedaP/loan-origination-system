@@ -8,6 +8,15 @@ http:
   url: "{{BASE_URL}}/loan-applications/{{LOAN_ID}}/risk-assessment"
   auth: inherit
 
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.data.recommendation
+      operator: eq
+      value: '"APPROVE"'
+
 docs: |-
   RF-09, RF-10 y RF-10a. Devuelve score, cuota, capacidad de pago y recomendación.
 
