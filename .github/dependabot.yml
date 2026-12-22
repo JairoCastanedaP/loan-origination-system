@@ -1,0 +1,48 @@
+# =====================================================================================================
+#  Dependabot: pull requests automáticos cuando salen versiones nuevas de las dependencias
+# =====================================================================================================
+#  Revisa cada semana las librerías de Maven, las imágenes de Docker y las actions de los workflows.
+#  Cada actualización llega como un pull request hacia develop y pasa por el pipeline de CI/CD completo
+#  antes de que decidas fusionarla. Las alertas de seguridad llegan además en cuanto se publican.
+# =====================================================================================================
+version: 2
+updates:
+
+  # Dependencias de Maven (pom.xml). Los parches y versiones menores llegan agrupados en un solo PR
+  - package-ecosystem: maven
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      maven-menores:
+        update-types: [ minor, patch ]
+
+  # Imágenes base del Dockerfile (eclipse-temurin)
+  - package-ecosystem: docker
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+
+  # Imágenes de docker-compose.yml (postgres, mysql, kafka, kafka-ui)
+  - package-ecosystem: docker-compose
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+
+  # Actions de .github/workflows
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      actions:
+        patterns: [ "*" ]

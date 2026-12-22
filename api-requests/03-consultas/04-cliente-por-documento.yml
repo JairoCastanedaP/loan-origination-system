@@ -8,6 +8,12 @@ http:
   url: "{{BASE_URL}}/customers?documentType=CC&documentNumber={{DOCUMENT}}"
   auth: inherit
 
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
 docs: |-
   RF-02
 

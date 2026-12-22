@@ -1,0 +1,18 @@
+{
+  "name": "Score por documento: los tres últimos dígitos del documento son el score (CC 1020304750 → 750)",
+  "priority": 5,
+  "request": {
+    "method": "GET",
+    "urlPathPattern": "/scores/[0-9A-Za-z]*[0-9]{3}"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "transformers": [
+      "response-template"
+    ],
+    "body": "{\"document\": \"{{request.path.[1]}}\", \"score\": {{math (regexExtract request.path.[1] '[0-9]{3}$') '+' 0}}, \"source\": \"central-de-riesgo-simulada\", \"consultedAt\": \"{{now}}\"}"
+  }
+}

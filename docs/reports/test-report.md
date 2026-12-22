@@ -2,12 +2,13 @@
 
 Generado con `./mvnw clean verify` el 2026-12-22.
 
-**421 pruebas, 0 fallidas.**
+**438 pruebas, 0 fallidas.**
 
 | Suite | Pruebas | Fallidas |
 |---|---|---|
 | `LoanOriginationSystemApplicationTests` | 1 | 0 |
 | `api.LoanOriginationApiTest` | 11 | 0 |
+| `api.RiskBureauUnavailableApiTest` | 1 | 0 |
 | `architecture.HexagonalArchitectureTest` | 12 | 0 |
 | `creditproduct.application.CreditProductServicesTest` | 5 | 0 |
 | `creditproduct.domain.CreditProductIdTest` | 6 | 0 |
@@ -29,6 +30,9 @@ Generado con `./mvnw clean verify` el 2026-12-22.
 | `loanapplication.domain.LoanApplicationTest` | 15 | 0 |
 | `loanapplication.domain.amortization.AmortizationCalculatorTest` | 4 | 0 |
 | `loanapplication.infrastructure.out.messaging.kafka.LoanApplicationEventKafkaPublisherTest` | 4 | 0 |
+| `loanapplication.infrastructure.out.riskbureau.RestRiskBureauAdapterContractTest` | 5 | 0 |
+| `loanapplication.infrastructure.out.riskbureau.RestRiskBureauAdapterResilienceTest` | 6 | 0 |
+| `loanapplication.infrastructure.out.riskbureau.SimulatedRiskBureauAdapterContractTest` | 5 | 0 |
 | `notification.application.RegisterNotificationServiceTest` | 4 | 0 |
 | `notification.infrastructure.in.messaging.LoanApplicationEventsKafkaConsumerTest` | 2 | 0 |
 | `shared.domain.kernel.AggregateRootTest` | 5 | 0 |

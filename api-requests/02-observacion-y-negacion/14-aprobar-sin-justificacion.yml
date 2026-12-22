@@ -14,6 +14,15 @@ http:
       }
   auth: inherit
 
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "422"
+    - expression: res.body.code
+      operator: eq
+      value: '"RN-09a"'
+
 docs: |-
   Error esperado: 422 con code RN-09a (aprobar contra la recomendación exige justificación).
 

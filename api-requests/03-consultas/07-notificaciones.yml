@@ -8,6 +8,12 @@ http:
   url: "{{BASE_URL}}/loan-applications/{{LOAN_ID}}/notifications"
   auth: inherit
 
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
 docs: |-
   RF-20. Notificaciones que generó el consumidor de Kafka para la última solicitud creada (LOAN_ID).
 

@@ -8,6 +8,12 @@ http:
   url: "{{BASE_URL}}/statistics"
   auth: inherit
 
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
 docs: |-
   RF-22. Por estado y producto, tasa de aprobación, monto promedio, tiempo de respuesta y motivos de rechazo.
 

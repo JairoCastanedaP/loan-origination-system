@@ -3,6 +3,7 @@ package com.co.bank.credit.loan_origination_system.shared.infrastructure.web.exc
 import com.co.bank.credit.loan_origination_system.shared.application.exception.InvalidCommandException;
 import com.co.bank.credit.loan_origination_system.shared.application.exception.ResourceAlreadyExistsException;
 import com.co.bank.credit.loan_origination_system.shared.application.exception.ResourceNotFoundException;
+import com.co.bank.credit.loan_origination_system.shared.application.exception.ServiceUnavailableException;
 import com.co.bank.credit.loan_origination_system.shared.domain.exception.BusinessRuleException;
 import com.co.bank.credit.loan_origination_system.shared.domain.exception.DomainException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -30,6 +31,7 @@ import java.util.Map;
  *   <li>404: recurso inexistente.</li>
  *   <li>409: recurso duplicado.</li>
  *   <li>422: regla de negocio incumplida, con su código (RN-xx).</li>
+ *   <li>503: un servicio externo (por ejemplo, la central de riesgo) no está disponible; se puede reintentar.</li>
  * </ul>
  */
 @RestControllerAdvice
@@ -81,6 +83,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ResourceAlreadyExistsException.class)
     public ResponseEntity<ErrorResponse> handleConflict(ResourceAlreadyExistsException ex, HttpServletRequest request) {
         return build(HttpStatus.CONFLICT, null, ex.getMessage(), request, null);
+    }
+
+    @ExceptionHandler(ServiceUnavailableException.class)
+    public ResponseEntity<ErrorResponse> handleServiceUnavailable(ServiceUnavailableException ex,
+                                                                  HttpServletRequest request) {
+        return build(HttpStatus.SERVICE_UNAVAILABLE, ex.getCode(), ex.getMessage(), request, null);
     }
 
     @ExceptionHandler(BusinessRuleException.class)
