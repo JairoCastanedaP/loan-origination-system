@@ -10,6 +10,7 @@ public final class ApiPaths {
     public static final String CREDIT_PRODUCTS = V1 + "/credit-products";
     public static final String LOAN_APPLICATIONS = V1 + "/loan-applications";
     public static final String SURVEYS = V1 + "/surveys";
+    public static final String STATISTICS = V1 + "/statistics";
 
     private ApiPaths() {
     }

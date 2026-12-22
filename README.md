@@ -11,7 +11,8 @@ Gestiona la solicitud de crédito desde la radicación hasta el desembolso: requ
 ![Maven](https://img.shields.io/badge/Maven-3.10.1-C71A36?logo=apachemaven&logoColor=white)
 ![JUnit](https://img.shields.io/badge/JUnit-6-25A162?logo=junit5&logoColor=white)
 ![ArchUnit](https://img.shields.io/badge/ArchUnit-1.5.1-blue)
-![Pruebas](https://img.shields.io/badge/pruebas-394%20pasando-brightgreen)
+![Pruebas](https://img.shields.io/badge/pruebas-395%20pasando-brightgreen)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
 ![OpenAPI](https://img.shields.io/badge/OpenAPI-Swagger%20UI-85EA2D?logo=swagger&logoColor=black)
 ![Estado](https://img.shields.io/badge/estado-en%20construcci%C3%B3n-yellow)
 
@@ -33,9 +34,9 @@ Proyecto final del curso **Hexagonal Architecture with Java & Spring** (Galaxy T
 | 04a | `architecture/04a-use-cases-intake` | Encuesta y casos de uso de radicación | ✅ |
 | 04b | `architecture/04b-use-cases-review` | Casos de uso de estudio, decisión, desembolso, vencimiento y consultas | ✅ |
 | 05 | `architecture/05-rest-adapter` | API REST v1, DTOs, manejo de errores y Swagger | ✅ |
-| 06 | `architecture/06-persistence-adapters` | PostgreSQL (JPA) y Cassandra | ⏳ |
-| 07 | `architecture/07-integrations` | Central de riesgo simulada, RabbitMQ, job de vencimiento y CSV | ⏳ |
-| 08 | `architecture/08-packaging-deployment` | Docker Compose, colección Postman y cierre | ⏳ |
+| 06 | `architecture/06-persistence-adapters` | PostgreSQL (JPA), seguimiento de estados y estadísticas | ✅ |
+| 07 | `architecture/07-integrations` | Kafka, job de vencimiento, central de riesgo REST y CSV | ⏳ |
+| 08 | `architecture/08-packaging-deployment` | Imagen Docker de la app, colección Bruno y cierre | ⏳ |
 
 El detalle de cada fase está en el [roadmap](docs/02-roadmap.md).
 
@@ -112,9 +113,8 @@ flowchart LR
     end
     subgraph OUT["Adaptadores de salida"]
         SQL[("PostgreSQL")]
-        CAS[("Cassandra")]
         RISK["Central de riesgo"]
-        MQ["RabbitMQ"]
+        MQ["Kafka (fase 07)"]
     end
     REST --> PIN
     JOB --> PIN
@@ -122,7 +122,6 @@ flowchart LR
     SVC --> DOM
     SVC --> POUT
     POUT -.-> SQL
-    POUT -.-> CAS
     POUT -.-> RISK
     POUT -.-> MQ
 ```
@@ -150,7 +149,7 @@ flowchart LR
 ## 🧩 Casos de uso
 
 <details>
-<summary><b>Ver los 22 casos de uso por módulo</b></summary>
+<summary><b>Ver los 25 casos de uso por módulo</b></summary>
 
 | Módulo | Casos de uso |
 |---|---|
@@ -159,7 +158,9 @@ flowchart LR
 | loanapplication | Crear solicitud (RN-12 y número `LOS-AAAA-NNNNNN`), cargar requisito, radicar, registrar pago |
 | loanapplication | Evaluar riesgo, observar, subsanar, reanudar estudio, escalar al comité, aprobar, negar |
 | loanapplication | Desembolsar, cancelar, vencer solicitudes sin subsanar, consultar solicitud y plan de pagos |
+| loanapplication | Registrar y consultar el seguimiento de estados (RF-19) |
 | survey | Responder la encuesta |
+| statistics | Consultar estadísticas (RF-22) |
 
 </details>
 
@@ -170,11 +171,11 @@ src/main/java/com/co/bank/credit/loan_origination_system/
 ├── loanapplication/   Solicitud de crédito (módulo central)
 │   ├── domain/            LoanApplication, estados, CreditPolicy, eventos, amortización
 │   ├── application/       port/in, port/out, service
-│   └── infrastructure/    config, in/rest, out/persistence, out/riskbureau
+│   └── infrastructure/    config, in/rest, in/event, out/persistence (jpa y memoria), out/riskbureau
 ├── customer/          Cliente
 ├── creditproduct/     Producto de crédito
 ├── survey/            Encuesta de satisfacción
-├── statistics/        Estadísticas y exportación CSV (pendiente)
+├── statistics/        Estadísticas (RF-22)
 └── shared/            AggregateRoot, DomainEvent, VOs, excepciones y puertos comunes
 ```
 
@@ -189,25 +190,56 @@ Cada módulo se divide en `domain`, `application` e `infrastructure`. Las prueba
 | Build | Maven 3.10.1 (wrapper incluido) |
 | API | Spring Web MVC, Jakarta Validation, springdoc-openapi 3.2.1 (Swagger UI) |
 | Pruebas | JUnit 6, AssertJ, MockMvc, ArchUnit 1.5.1 |
-| Próximas fases | Spring Data JPA, PostgreSQL, Cassandra, RabbitMQ, Docker Compose |
+| Persistencia | Spring Data JPA, Hibernate, PostgreSQL 16 (Docker Compose) |
+| Próximas fases | Kafka |
 
 ## ▶️ Cómo ejecutar
 
-Requisito: JDK 25.
+Requisitos: JDK 25 y Docker.
+
+**1. Configurar las credenciales.** Copia la plantilla y cambia la clave. El archivo `.env` no se versiona.
 
 ```bash
-./mvnw clean verify
+cp .env.example .env
 ```
 
-Compila el proyecto y ejecuta las 394 pruebas: dominio, casos de uso, reglas de arquitectura y la API de punta a punta.
+**2. Levantar PostgreSQL** (queda en el puerto 5434):
+
+```bash
+docker compose up -d
+```
+
+**3. Arrancar la API** (en el puerto 8085):
 
 ```bash
 ./mvnw spring-boot:run
 ```
 
-Arranca la API en `http://localhost:8080`. La documentación interactiva queda en [`/swagger-ui.html`](http://localhost:8080/swagger-ui.html). Para usar otro puerto: `./mvnw spring-boot:run -Dspring-boot.run.arguments=--server.port=8085`.
+La documentación interactiva queda en [`http://localhost:8085/swagger-ui.html`](http://localhost:8085/swagger-ui.html). Al arrancar se crean dos productos de ejemplo:
 
-> Mientras llega la fase 06, los datos se guardan en memoria y se pierden al detener la aplicación. La central de riesgo está simulada: el score son los tres últimos dígitos del documento (CC `1020304750` → 750; CC `1020304450` → 450, que recibe recomendación de negar).
+| Producto | Id |
+|---|---|
+| Libre inversión (24% E.A., 1M a 100M, 12 a 60 meses) | `11111111-1111-4111-8111-111111111111` |
+| Vehículo (19,5% E.A., 5M a 150M, 12 a 72 meses) | `22222222-2222-4222-8222-222222222222` |
+
+La central de riesgo está simulada: el score son los tres últimos dígitos del documento. Por ejemplo, CC `1020304750` da 750 y CC `1020304450` da 450, que recibe recomendación de negar.
+
+**Pruebas** (no necesitan base de datos):
+
+```bash
+./mvnw clean verify
+```
+
+Ejecuta las 395 pruebas: dominio, casos de uso, reglas de arquitectura y la API de punta a punta.
+
+<details>
+<summary><b>Otras opciones</b></summary>
+
+- Sin Docker ni base de datos, con los datos en memoria: `./mvnw spring-boot:run -Dspring-boot.run.profiles=memory`
+- Otro puerto: `SERVER_PORT=9090 ./mvnw spring-boot:run`
+- Empezar con la base de datos vacía: `docker compose down -v` y luego `docker compose up -d`
+
+</details>
 
 <details>
 <summary><b>🌐 Endpoints de la API v1</b></summary>
@@ -222,6 +254,7 @@ Arranca la API en `http://localhost:8080`. La documentación interactiva queda e
 | POST | `/api/v1/loan-applications` | Crear solicitud |
 | GET | `/api/v1/loan-applications/{id}` | Consultar solicitud |
 | GET | `/api/v1/loan-applications/{id}/payment-plan` | Consultar plan de pagos |
+| GET | `/api/v1/loan-applications/{id}/status-history` | Consultar seguimiento de estados (RF-19) |
 | POST | `/api/v1/loan-applications/{id}/requirements` | Cargar requisito |
 | POST | `/api/v1/loan-applications/{id}/submission` | Radicar |
 | POST | `/api/v1/loan-applications/{id}/study-fee-payment` | Registrar pago del estudio |
@@ -236,6 +269,7 @@ Arranca la API en `http://localhost:8080`. La documentación interactiva queda e
 | POST | `/api/v1/loan-applications/{id}/cancellation` | Cancelar |
 | POST | `/api/v1/loan-applications/expirations` | Vencer solicitudes sin subsanar |
 | POST | `/api/v1/surveys` | Responder encuesta |
+| GET | `/api/v1/statistics` | Consultar estadísticas (RF-22) |
 
 Errores: 400 datos inválidos, 404 no encontrado, 409 duplicado y 422 regla de negocio incumplida, con el código de la regla en `code`.
 

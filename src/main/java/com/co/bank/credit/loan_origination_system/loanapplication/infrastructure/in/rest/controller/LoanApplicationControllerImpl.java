@@ -10,6 +10,7 @@ import com.co.bank.credit.loan_origination_system.loanapplication.application.po
 import com.co.bank.credit.loan_origination_system.loanapplication.application.port.in.ExpireOverdueLoanApplicationsUseCase;
 import com.co.bank.credit.loan_origination_system.loanapplication.application.port.in.FindLoanApplicationByIdUseCase;
 import com.co.bank.credit.loan_origination_system.loanapplication.application.port.in.FindPaymentPlanUseCase;
+import com.co.bank.credit.loan_origination_system.loanapplication.application.port.in.FindStatusHistoryUseCase;
 import com.co.bank.credit.loan_origination_system.loanapplication.application.port.in.ObserveLoanApplicationUseCase;
 import com.co.bank.credit.loan_origination_system.loanapplication.application.port.in.RegisterStudyFeePaymentUseCase;
 import com.co.bank.credit.loan_origination_system.loanapplication.application.port.in.RejectLoanApplicationUseCase;
@@ -32,6 +33,7 @@ import com.co.bank.credit.loan_origination_system.loanapplication.application.po
 import com.co.bank.credit.loan_origination_system.loanapplication.application.port.in.model.LoanApplicationReference;
 import com.co.bank.credit.loan_origination_system.loanapplication.application.port.in.query.FindLoanApplicationByIdQuery;
 import com.co.bank.credit.loan_origination_system.loanapplication.application.port.in.query.FindPaymentPlanQuery;
+import com.co.bank.credit.loan_origination_system.loanapplication.application.port.in.query.FindStatusHistoryQuery;
 import com.co.bank.credit.loan_origination_system.loanapplication.infrastructure.in.rest.dto.request.ApprovalRequest;
 import com.co.bank.credit.loan_origination_system.loanapplication.infrastructure.in.rest.dto.request.AttachRequirementRequest;
 import com.co.bank.credit.loan_origination_system.loanapplication.infrastructure.in.rest.dto.request.CancellationRequest;
@@ -45,6 +47,7 @@ import com.co.bank.credit.loan_origination_system.loanapplication.infrastructure
 import com.co.bank.credit.loan_origination_system.loanapplication.infrastructure.in.rest.dto.response.LoanApplicationResponse;
 import com.co.bank.credit.loan_origination_system.loanapplication.infrastructure.in.rest.dto.response.PaymentPlanResponse;
 import com.co.bank.credit.loan_origination_system.loanapplication.infrastructure.in.rest.dto.response.RiskAssessmentResponse;
+import com.co.bank.credit.loan_origination_system.loanapplication.infrastructure.in.rest.dto.response.StatusChangeResponse;
 import com.co.bank.credit.loan_origination_system.loanapplication.infrastructure.in.rest.mapper.LoanApplicationRestMapper;
 import com.co.bank.credit.loan_origination_system.shared.infrastructure.web.common.ApiPaths;
 import com.co.bank.credit.loan_origination_system.shared.infrastructure.web.common.Response;
@@ -54,6 +57,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -76,6 +80,7 @@ public class LoanApplicationControllerImpl extends GenericController implements 
     private final DisburseLoanApplicationUseCase disburseLoanApplicationUseCase;
     private final CancelLoanApplicationUseCase cancelLoanApplicationUseCase;
     private final ExpireOverdueLoanApplicationsUseCase expireOverdueLoanApplicationsUseCase;
+    private final FindStatusHistoryUseCase findStatusHistoryUseCase;
 
     public LoanApplicationControllerImpl(CreateLoanApplicationUseCase createLoanApplicationUseCase,
                                          FindLoanApplicationByIdUseCase findLoanApplicationByIdUseCase,
@@ -92,7 +97,8 @@ public class LoanApplicationControllerImpl extends GenericController implements 
                                          RejectLoanApplicationUseCase rejectLoanApplicationUseCase,
                                          DisburseLoanApplicationUseCase disburseLoanApplicationUseCase,
                                          CancelLoanApplicationUseCase cancelLoanApplicationUseCase,
-                                         ExpireOverdueLoanApplicationsUseCase expireOverdueLoanApplicationsUseCase) {
+                                         ExpireOverdueLoanApplicationsUseCase expireOverdueLoanApplicationsUseCase,
+                                         FindStatusHistoryUseCase findStatusHistoryUseCase) {
         this.createLoanApplicationUseCase = createLoanApplicationUseCase;
         this.findLoanApplicationByIdUseCase = findLoanApplicationByIdUseCase;
         this.findPaymentPlanUseCase = findPaymentPlanUseCase;
@@ -109,6 +115,7 @@ public class LoanApplicationControllerImpl extends GenericController implements 
         this.disburseLoanApplicationUseCase = disburseLoanApplicationUseCase;
         this.cancelLoanApplicationUseCase = cancelLoanApplicationUseCase;
         this.expireOverdueLoanApplicationsUseCase = expireOverdueLoanApplicationsUseCase;
+        this.findStatusHistoryUseCase = findStatusHistoryUseCase;
     }
 
     @Override
@@ -209,5 +216,12 @@ public class LoanApplicationControllerImpl extends GenericController implements 
     @Override
     public ResponseEntity<Response<ExpirationResponse>> expireOverdue() {
         return ok(new ExpirationResponse(expireOverdueLoanApplicationsUseCase.expireOverdue()));
+    }
+
+    @Override
+    public ResponseEntity<Response<List<StatusChangeResponse>>> findStatusHistory(UUID id) {
+        return ok(findStatusHistoryUseCase.findHistory(new FindStatusHistoryQuery(id)).stream()
+                .map(c -> new StatusChangeResponse(c.fromStatus(), c.toStatus(), c.occurredOn()))
+                .toList());
     }
 }

@@ -233,9 +233,9 @@ flowchart LR
 
     subgraph OUT[Adaptadores de salida]
         SQL[(PostgreSQL)]
-        NOSQL[(Cassandra<br/>seguimiento)]
+        NOSQL[(PostgreSQL<br/>seguimiento)]
         RISK[Central de riesgo<br/>REST simulada]
-        MQ[RabbitMQ<br/>notificaciones]
+        MQ[Kafka<br/>notificaciones]
         CSV[Archivos CSV]
     end
 
@@ -274,8 +274,8 @@ loan_origination_system/
 │       ├── in/scheduler/           Job de vencimiento de solicitudes
 │       ├── out/persistence/        PostgreSQL con Spring Data JPA
 │       ├── out/riskbureau/         Cliente REST de la central de riesgo
-│       ├── out/tracking/           Seguimiento en Cassandra
-│       └── out/messaging/          Publicador RabbitMQ
+│       ├── out/persistence/jpa/    Solicitudes y seguimiento en PostgreSQL
+│       └── out/messaging/          Publicador Kafka (fase 07)
 ├── customer/                       Cliente: domain, application, infrastructure
 ├── creditproduct/                  Producto de crédito: domain, application, infrastructure
 ├── survey/                         Encuesta de satisfacción: domain, application, infrastructure
@@ -314,8 +314,7 @@ Las pruebas replican la misma estructura en `src/test/java`.
 | Framework | Spring Boot 4 (Web, Data JPA, Validation, AMQP) |
 | Build | Maven |
 | Base relacional | PostgreSQL |
-| Base NoSQL | Cassandra |
-| Mensajería | RabbitMQ |
+| Mensajería | Kafka (fase 07) |
 | Pruebas | JUnit 6, AssertJ, Mockito, Spring Boot Test y ArchUnit (reglas de arquitectura) |
 | Documentación API | OpenAPI (Swagger) y colección Postman |
 | Contenedores | Docker y Docker Compose |
@@ -349,8 +348,9 @@ Las pruebas replican la misma estructura en `src/test/java`.
 | 2026-11-24 | Productos iniciales: *Libre inversión* (12 a 60 meses) y *Vehículo* (12 a 72 meses, exige cotización del vehículo) |
 | 2026-11-24 | La evaluación automática emite una recomendación; la decisión final siempre es del analista o del comité (RN-06, RN-09a) |
 | 2026-11-24 | Umbrales iniciales: capacidad 40%, score mínimo 500, comité desde 50.000.000 COP, subsanación en 5 días (configurables) |
+| 2026-12-21 | El seguimiento (RF-19) se guarda en PostgreSQL, en la tabla `loan_application_status_history`, en lugar de Cassandra: alimentado por el evento `LoanApplicationStatusChanged` |
+| 2026-12-21 | La mensajería usa Kafka en lugar de RabbitMQ, como se vio en el curso |
 
 **Decisiones abiertas**
 
 - Atribución del analista por producto o única para todos.
-- Alcance final de Cassandra y RabbitMQ.

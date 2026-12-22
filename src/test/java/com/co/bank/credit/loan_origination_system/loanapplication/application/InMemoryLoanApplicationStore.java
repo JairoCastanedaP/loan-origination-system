@@ -50,6 +50,11 @@ public class InMemoryLoanApplicationStore implements LoanApplicationCommandPort,
     }
 
     @Override
+    public List<LoanApplicationView> findAllViews() {
+        return applications.values().stream().map(LoanApplicationView::from).toList();
+    }
+
+    @Override
     public void save(LoanApplication application) {
         applications.put(application.getId(), application);
         saves++;

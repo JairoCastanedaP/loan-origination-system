@@ -23,9 +23,9 @@ Este roadmap muestra cómo evoluciona el Loan Origination System, fase por fase.
 | 04a | architecture/04a-use-cases-intake | `Survey`, casos de uso de cliente y producto, y de la solicitud hasta el pago del estudio | ✅ |
 | 04b | architecture/04b-use-cases-review | Casos de uso de evaluación, observaciones, decisión, desembolso, cancelación, consultas y encuesta | ✅ |
 | 05 | architecture/05-rest-adapter | API REST v1, DTOs, manejo de errores, Swagger y adaptadores temporales en memoria | ✅ |
-| 06 | architecture/06-persistence-adapters | PostgreSQL con Spring Data JPA (reemplaza los adaptadores en memoria) y Cassandra para el seguimiento | ⏳ |
-| 07 | architecture/07-integrations | Central de riesgo simulada (REST), RabbitMQ, job de vencimiento y CSV | ⏳ |
-| 08 | architecture/08-packaging-deployment | Docker Compose, README final y colección Postman | ⏳ |
+| 06 | architecture/06-persistence-adapters | PostgreSQL con Spring Data JPA, perfiles `postgres`/`memory`, seguimiento (RF-19) y estadísticas (RF-22) | ✅ |
+| 07 | architecture/07-integrations | Kafka, job de vencimiento, central de riesgo REST y CSV | ⏳ |
+| 08 | architecture/08-packaging-deployment | Imagen Docker de la app, colección Bruno y cierre | ⏳ |
 
 ## 4. Detalle de las fases
 
@@ -163,6 +163,31 @@ Sigue el diseño de la clase 07 del curso (*Adapter In*).
 - `LoanOriginationApiTest` recorre la API de punta a punta con MockMvc: flujo completo hasta la encuesta y cada tipo de error.
 - 394 pruebas en total.
 
-### 06 a 08
+### 06 — Persistencia, seguimiento y estadísticas
+
+Sigue el diseño de la clase 08 del curso (*Adapters - Integrations*).
+
+- **Perfiles:**
+  - `postgres`, el perfil por defecto: adaptadores JPA en `infrastructure/out/persistence/jpa` de cada módulo.
+  - `memory`: los adaptadores en memoria, para correr sin base de datos. Las pruebas usan este perfil.
+- **PostgreSQL 16** con `docker-compose.yml`. Las credenciales están en `.env`, que no se versiona (plantilla: `.env.example`), y Spring lo lee con `spring.config.import`.
+- **Tablas:**
+  - `customers`, `credit_products` (+ requisitos) y `surveys`.
+  - `loan_applications`, con tablas hijas para requisitos, observaciones y cuotas del plan. El pago, la evaluación, la decisión y el desembolso son columnas que quedan en NULL mientras no existan.
+  - `application_number_sequences`: consecutivo anual con bloqueo pesimista (`PESSIMISTIC_WRITE`), para que dos solicitudes simultáneas no tomen el mismo número.
+- **Auditoría técnica** en `AuditableJpaEntity` (`record_created_at`, `record_updated_at`) con `@PrePersist` y `@PreUpdate`.
+- **Eventos de dominio:** se publican como eventos de Spring (`SpringDomainEventPublisher`), como en la clase 08.
+- **Seguimiento (RF-19):**
+  - `LoanApplicationStatusChangedListener` recibe `LoanApplicationStatusChanged` y llama a `RecordStatusChangeUseCase`.
+  - El historial se guarda en `loan_application_status_history`.
+  - Se consulta con `GET /api/v1/loan-applications/{id}/status-history`.
+- **Estadísticas (RF-22):** `GET /api/v1/statistics` devuelve las solicitudes por estado y por producto, la tasa de aprobación, el monto promedio, el tiempo promedio de respuesta y los motivos de rechazo.
+- **Productos de ejemplo** (Libre inversión y Vehículo), con ids fijos, que se cargan al arrancar si no existen (`app.seed.enabled`).
+- **Decisiones del 2026-12-21:**
+  - El seguimiento va en PostgreSQL en lugar de Cassandra.
+  - La mensajería será Kafka en lugar de RabbitMQ.
+- **Verificación:** se recorrió el flujo completo por HTTP contra PostgreSQL, hasta la encuesta. 395 pruebas en total.
+
+### 07 y 08
 
 Se detallan al iniciar cada fase.

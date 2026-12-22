@@ -6,6 +6,7 @@ import com.co.bank.credit.loan_origination_system.customer.application.port.out.
 import com.co.bank.credit.loan_origination_system.customer.domain.Customer;
 import com.co.bank.credit.loan_origination_system.customer.domain.CustomerId;
 import com.co.bank.credit.loan_origination_system.shared.domain.model.DocumentNumber;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 import java.util.Map;
@@ -13,9 +14,11 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Adaptador temporal en memoria. En la fase 06 lo reemplaza el adaptador JPA con PostgreSQL.
+ * Adaptador en memoria (perfil {@code memory}), para ejecutar sin base de datos. En el perfil
+ * {@code postgres} se usa el adaptador JPA.
  */
 @Component
+@Profile("memory")
 public class InMemoryCustomerAdapter implements CustomerCommandPort, CustomerQueryPort {
 
     private final Map<CustomerId, Customer> customers = new ConcurrentHashMap<>();

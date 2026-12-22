@@ -13,6 +13,7 @@ import com.co.bank.credit.loan_origination_system.loanapplication.infrastructure
 import com.co.bank.credit.loan_origination_system.loanapplication.infrastructure.in.rest.dto.response.LoanApplicationResponse;
 import com.co.bank.credit.loan_origination_system.loanapplication.infrastructure.in.rest.dto.response.PaymentPlanResponse;
 import com.co.bank.credit.loan_origination_system.loanapplication.infrastructure.in.rest.dto.response.RiskAssessmentResponse;
+import com.co.bank.credit.loan_origination_system.loanapplication.infrastructure.in.rest.dto.response.StatusChangeResponse;
 import com.co.bank.credit.loan_origination_system.shared.infrastructure.web.common.Response;
 import com.co.bank.credit.loan_origination_system.shared.infrastructure.web.exception.ErrorResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -31,6 +32,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -279,4 +281,16 @@ public interface LoanApplicationController {
     })
     @PostMapping(value = "/expirations", produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<Response<ExpirationResponse>> expireOverdue();
+
+    @Operation(summary = "Consultar seguimiento",
+            description = "RF-19. Historial de cambios de estado de la solicitud en orden cronológico.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Historial de estados"),
+            @ApiResponse(responseCode = "404", description = "Solicitud no encontrada",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    @GetMapping(value = "/{id}/status-history", produces = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<Response<List<StatusChangeResponse>>> findStatusHistory(
+            @Parameter(description = "Id de la solicitud", example = "3fa85f64-5717-4562-b3fc-2c963f66afa6")
+            @PathVariable UUID id);
 }
