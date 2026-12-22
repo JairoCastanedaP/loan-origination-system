@@ -341,6 +341,7 @@ PostgreSQL y MySQL usan **un solo adaptador JPA** por agregado: en hexagonal el 
 
 - [Análisis de requerimientos](docs/01-analisis-de-requerimientos.md): alcance, actores, requerimientos funcionales y no funcionales, reglas de negocio y modelo de dominio.
 - [Roadmap de entregas](docs/02-roadmap.md): fases, ramas y detalle de lo construido en cada una.
+- [Presentación](docs/sustentacion-loan-origination-system.pptx): 20 diapositivas con el caso, el hexágono en detalle (puertos, adaptadores y dobles de prueba), las decisiones por capa y el guion de la demo en las notas del orador.
 
 ## 🙏 Créditos
 

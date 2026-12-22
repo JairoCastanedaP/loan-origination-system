@@ -205,7 +205,7 @@ Sigue el diseño de la clase 09 del curso (*Kafka Adapter*).
 
 ### Colección de peticiones
 
-- `api-requests/`: colección de Bruno (formato OpenCollection YAML, como la del curso) con 39 peticiones en 4 carpetas: flujo aprobado, observación y negación, consultas y errores.
+- `api-requests/`: colección de Bruno (formato OpenCollection YAML, como la del curso) con 41 peticiones en 4 carpetas: flujo aprobado, observación y negación, consultas y errores.
 - Las variables de la colección (`BASE_URL`, `PRODUCT_ID`…) y los scripts guardan los ids entre peticiones. El documento del cliente se genera en cada ejecución y termina en 750 o en 450 para obtener el score deseado de la central simulada.
 - Se ejecutó completa contra la API: todas las respuestas fueron las esperadas.
 
@@ -230,6 +230,10 @@ Sigue el diseño de la clase 09 del curso (*Kafka Adapter*).
   - `CustomerJpaAdapterMySqlContractTest`: el mismo contrato y el mismo adaptador, contra MySQL con Testcontainers.
   - Se ejecutó la colección completa de Bruno (41 peticiones) contra MySQL con las respuestas esperadas.
   - 421 pruebas en total.
+- **Presentación** (`docs/sustentacion-loan-origination-system.pptx`):
+  - 20 diapositivas con paleta y formato propios, sin referencias a material externo, para usarla también como pieza de portafolio.
+  - Incluye una vista detallada del hexágono: puertos en las aristas, adaptadores reales y dobles de prueba (en línea punteada) en cada sector, y los sistemas externos (cliente, Kafka, PostgreSQL o MySQL).
+  - Cubre MySQL como segundo motor y el argumento de un adaptador por tecnología. El guion de cada diapositiva está en las notas del orador.
 
 ### 09
 
