@@ -24,8 +24,8 @@ Este roadmap muestra cómo evoluciona el Loan Origination System, fase por fase.
 | 04b | architecture/04b-use-cases-review | Casos de uso de evaluación, observaciones, decisión, desembolso, cancelación, consultas y encuesta | ✅ |
 | 05 | architecture/05-rest-adapter | API REST v1, DTOs, manejo de errores, Swagger y adaptadores temporales en memoria | ✅ |
 | 06 | architecture/06-persistence-adapters | PostgreSQL con Spring Data JPA, perfiles `postgres`/`memory`, seguimiento (RF-19) y estadísticas (RF-22) | ✅ |
-| 07 | architecture/07-integrations | Kafka, job de vencimiento, central de riesgo REST y CSV | ⏳ |
-| 08 | architecture/08-packaging-deployment | Imagen Docker de la app, colección Bruno y cierre | ⏳ |
+| 07 | architecture/07-integrations | Eventos de la solicitud a Kafka, consumidor de notificaciones y job de vencimiento | ✅ |
+| 08 | architecture/08-packaging-deployment | Central de riesgo REST, CSV, imagen Docker de la app y colección Bruno | ⏳ |
 
 ## 4. Detalle de las fases
 
@@ -188,6 +188,20 @@ Sigue el diseño de la clase 08 del curso (*Adapters - Integrations*).
   - La mensajería será Kafka en lugar de RabbitMQ.
 - **Verificación:** se recorrió el flujo completo por HTTP contra PostgreSQL, hasta la encuesta. 395 pruebas en total.
 
-### 07 y 08
+### 07 — Kafka y job de vencimiento
 
-Se detallan al iniciar cada fase.
+Sigue el diseño de la clase 09 del curso (*Kafka Adapter*).
+
+- `docker-compose.yml` suma Kafka 3.9 en modo KRaft, sin Zookeeper (puerto 9092), y Kafka UI (puerto 7086).
+- **Publicación:**
+  - `LoanApplicationEventKafkaPublisher` es un adaptador de salida que escucha los eventos de dominio (eventos de Spring).
+  - Publica los de la solicitud en el tópico `loan-application-events` como JSON (`LoanApplicationEventMessage`), con el id de la solicitud como clave para conservar el orden.
+  - Si Kafka no responde, el error se registra en el log y la operación de negocio no se afecta: el envío falla en máximo 3 segundos.
+- **Notificaciones (RF-20):** `LoanApplicationNotificationKafkaListener` es un adaptador de entrada `@KafkaListener` que consume el tópico y registra en el log el aviso al cliente (radicada, observada, aprobada, negada, desembolsada, vencida). Un envío real por correo o SMS sería otro adaptador.
+- **Job de vencimiento (RF-13):** `ExpireOverdueLoanApplicationsJob` es un adaptador de entrada `@Scheduled` que ejecuta `ExpireOverdueLoanApplicationsUseCase` cada hora (`app.jobs.expire-overdue.cron`).
+- **Configuración:** `app.kafka.enabled` (variable `KAFKA_ENABLED`) apaga Kafka. El perfil `memory` y las pruebas no usan Kafka.
+- **Verificación:** se recorrió el flujo contra PostgreSQL y Kafka reales: cada evento llegó al tópico y el consumidor generó las notificaciones. 399 pruebas en total.
+
+### 08
+
+Se detalla al iniciar la fase.
