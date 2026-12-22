@@ -26,7 +26,7 @@ Este roadmap muestra cómo evoluciona el Loan Origination System, fase por fase.
 | 06 | architecture/06-persistence-adapters | PostgreSQL con Spring Data JPA, perfiles `postgres`/`memory`, seguimiento (RF-19) y estadísticas (RF-22) | ✅ |
 | 07 | architecture/07-integrations | Eventos de la solicitud a Kafka, consumidor de notificaciones y job de vencimiento | ✅ |
 | 08 | architecture/08-rubric-alignment | Ajustes a la rúbrica: decorador transaccional, consumidor idempotente, contract test, JaCoCo, Actuator y CI | ✅ |
-| 09 | — | Central de riesgo REST, CSV e imagen Docker de la app | ⏳ |
+| 09 | architecture/09-integrations-packaging | Imagen Docker de la app, CI/CD, central de riesgo REST con Resilience4j y release v1.0.0 | ✅ |
 
 ## 4. Detalle de las fases
 
@@ -237,7 +237,7 @@ Sigue el diseño de la clase 09 del curso (*Kafka Adapter*).
 
 ### 09 — Integraciones y empaquetado
 
-Rama `architecture/09-integrations-packaging`. Se hace en cuatro partes, cada una con su commit.
+Rama `architecture/09-integrations-packaging`. Se planeó en cuatro partes, cada una con su commit; las tres primeras forman la **v1.0.0**.
 
 **1. Imagen Docker de la app (RNF-09)** ✅
 
@@ -292,4 +292,13 @@ Rama `architecture/09-integrations-packaging`. Se hace en cuatro partes, cada un
   - `RiskBureauUnavailableApiTest`: con la central caída, la API responde 503 y la solicitud no cambia de estado.
 - **CI:** el E2E de los perfiles `postgres` y `mysql` usa la central REST; `memory` usa la simulada.
 
-**4. CSV (RF-23 y RF-24)** ⏳
+**4. CSV (RF-23 y RF-24)** — pasa a una versión posterior
+
+- Carga de productos desde CSV y exportación de estadísticas. Son requisitos *Could* del análisis y no los exige la rúbrica; se dejan fuera de la v1.0.0 para cerrar la entrega con el pipeline completo.
+
+**Cierre: versión 1.0.0**
+
+- `pom.xml` en `1.0.0`; `/actuator/info` muestra la versión (`info.app.version=@project.version@`).
+- Fusión de la fase en `develop` y en `main`. El push a `main` ejecuta el pipeline completo y publica la imagen en GHCR (`latest` y `sha-…`).
+- El tag `v1.0.0` publica la imagen `1.0.0` y crea el GitHub Release con el jar y las notas.
+- README: insignia de versión enlazada a los releases.

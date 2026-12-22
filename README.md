@@ -19,7 +19,7 @@ Gestiona la solicitud de crédito desde la radicación hasta el desembolso: requ
 ![MySQL](https://img.shields.io/badge/MySQL-8.4-4479A1?logo=mysql&logoColor=white)
 ![Kafka](https://img.shields.io/badge/Kafka-3.9-231F20?logo=apachekafka&logoColor=white)
 ![OpenAPI](https://img.shields.io/badge/OpenAPI-Swagger%20UI-85EA2D?logo=swagger&logoColor=black)
-![Estado](https://img.shields.io/badge/estado-en%20construcci%C3%B3n-yellow)
+[![Release](https://img.shields.io/github/v/release/JairoCastanedaP/loan-origination-system?label=versi%C3%B3n)](https://github.com/JairoCastanedaP/loan-origination-system/releases)
 
 </div>
 
@@ -42,9 +42,9 @@ Proyecto final del curso **Hexagonal Architecture with Java & Spring** (Galaxy T
 | 06 | `architecture/06-persistence-adapters` | PostgreSQL (JPA), seguimiento de estados y estadísticas | ✅ |
 | 07 | `architecture/07-integrations` | Eventos a Kafka, notificaciones y job de vencimiento | ✅ |
 | 08 | `architecture/08-rubric-alignment` | Rúbrica: transacciones con decorador, consumidor idempotente, contract test con Testcontainers, JaCoCo, Actuator, CI y MySQL como segunda base | ✅ |
-| 09 | `architecture/09-integrations-packaging` | Imagen Docker de la app ✅, CI/CD ✅, central de riesgo REST con Resilience4j ✅ y CSV | 🚧 |
+| 09 | `architecture/09-integrations-packaging` | Imagen Docker de la app, CI/CD con publicación en GHCR, central de riesgo REST con Resilience4j y release **v1.0.0** | ✅ |
 
-El detalle de cada fase está en el [roadmap](docs/02-roadmap.md).
+El detalle de cada fase está en el [roadmap](docs/02-roadmap.md). La carga y exportación en CSV (RF-23 y RF-24, prioridad *Could*) quedan para una versión posterior.
 
 ## 🔄 Flujo del crédito
 
@@ -408,11 +408,11 @@ docker pull ghcr.io/jairocastanedap/loan-origination-system:latest
 
 1. Arrancar con PostgreSQL y Kafka (`./mvnw spring-boot:run`), registrar datos con la colección de Bruno y ver el evento en [Kafka UI](http://localhost:7086) y las notificaciones en `GET /loan-applications/{id}/notifications`.
 2. Detener y arrancar con la otra implementación, sin recompilar:
-   - MySQL en lugar de PostgreSQL (`docker compose --profile mysql up -d`): `java -jar target/loan-origination-system-0.0.1-SNAPSHOT.jar --spring.profiles.active=mysql`
-   - Persistencia en memoria y sin Kafka: `java -jar target/loan-origination-system-0.0.1-SNAPSHOT.jar --spring.profiles.active=memory`
-   - PostgreSQL sin Kafka: `KAFKA_ENABLED=false java -jar target/loan-origination-system-0.0.1-SNAPSHOT.jar`
+   - MySQL en lugar de PostgreSQL (`docker compose --profile mysql up -d`): `java -jar target/loan-origination-system-1.0.0.jar --spring.profiles.active=mysql`
+   - Persistencia en memoria y sin Kafka: `java -jar target/loan-origination-system-1.0.0.jar --spring.profiles.active=memory`
+   - PostgreSQL sin Kafka: `KAFKA_ENABLED=false java -jar target/loan-origination-system-1.0.0.jar`
    - Con la API en contenedor, la misma imagen y otro perfil: `APP_PROFILE=memory docker compose --profile app up -d app`
-   - Central de riesgo REST en lugar de la simulada: `RISK_BUREAU_MODE=rest java -jar target/loan-origination-system-0.0.1-SNAPSHOT.jar`
+   - Central de riesgo REST en lugar de la simulada: `RISK_BUREAU_MODE=rest java -jar target/loan-origination-system-1.0.0.jar`
 3. Repetir el flujo: los casos de uso son los mismos, solo cambian los adaptadores.
 4. Ejecutar los contract tests: el de clientes pasa contra la implementación en memoria y contra el mismo adaptador JPA en PostgreSQL y en MySQL; el de la central de riesgo, contra el adaptador simulado y contra el REST con WireMock: `./mvnw test -Dtest='*ContractTest'`
 
