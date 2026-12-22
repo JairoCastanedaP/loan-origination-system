@@ -5,7 +5,7 @@
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
-		<version>4.1.4</version>
+		<version>4.2.1</version>
 		<relativePath/> <!-- lookup parent from repository -->
 	</parent>
 	<groupId>com.co.bank.credit</groupId>
@@ -16,11 +16,11 @@
 	<properties>
 		<java.version>25</java.version>
 		<archunit.version>1.5.1</archunit.version>
-		<springdoc.version>3.2.1</springdoc.version>
-		<jacoco.version>0.8.15</jacoco.version>
+		<springdoc.version>3.3.0</springdoc.version>
+		<jacoco.version>0.8.16</jacoco.version>
 		<!-- Versiones corregidas de librerías de compresión que trae kafka-clients (las detectó Trivy en el CI) -->
 		<snappy-java.version>1.1.10.12</snappy-java.version>
-		<lz4-java.version>1.11.4</lz4-java.version>
+		<lz4-java.version>1.16.0</lz4-java.version>
 		<resilience4j.version>2.4.0</resilience4j.version>
 		<wiremock.version>3.13.3</wiremock.version>
 	</properties>
