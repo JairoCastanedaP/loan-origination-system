@@ -8,10 +8,10 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Adaptador de persistencia de encuestas con PostgreSQL (perfil {@code postgres}).
+ * Adaptador de persistencia de encuestas con JPA: PostgreSQL o MySQL (perfiles {@code postgres} y {@code mysql}).
  */
 @Component
-@Profile("postgres")
+@Profile({"postgres", "mysql"})
 @Transactional
 public class SurveyJpaAdapter implements SurveyCommandPort {
 

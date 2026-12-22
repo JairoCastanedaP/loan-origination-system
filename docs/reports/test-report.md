@@ -1,8 +1,8 @@
 # Reporte de pruebas
 
-Generado con `./mvnw clean verify` el 2026-12-21.
+Generado con `./mvnw clean verify` el 2026-12-22.
 
-**416 pruebas, 0 fallidas.**
+**421 pruebas, 0 fallidas.**
 
 | Suite | Pruebas | Fallidas |
 |---|---|---|
@@ -18,6 +18,7 @@ Generado con `./mvnw clean verify` el 2026-12-21.
 | `customer.domain.CustomerTest` | 5 | 0 |
 | `customer.infrastructure.out.persistence.InMemoryCustomerAdapterContractTest` | 5 | 0 |
 | `customer.infrastructure.out.persistence.jpa.CustomerJpaAdapterContractTest` | 5 | 0 |
+| `customer.infrastructure.out.persistence.jpa.CustomerJpaAdapterMySqlContractTest` | 5 | 0 |
 | `loanapplication.application.LoanApplicationReviewServicesTest` | 13 | 0 |
 | `loanapplication.application.LoanApplicationServicesTest` | 9 | 0 |
 | `loanapplication.domain.ApplicationNumberTest` | 13 | 0 |

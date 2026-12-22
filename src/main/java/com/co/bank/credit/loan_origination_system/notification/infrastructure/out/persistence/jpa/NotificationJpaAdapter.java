@@ -10,10 +10,10 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Registro de notificaciones en PostgreSQL (perfil {@code postgres}).
+ * Registro de notificaciones con JPA: PostgreSQL o MySQL (perfiles {@code postgres} y {@code mysql}).
  */
 @Component
-@Profile("postgres")
+@Profile({"postgres", "mysql"})
 @Transactional
 public class NotificationJpaAdapter implements NotificationRepositoryPort {
 

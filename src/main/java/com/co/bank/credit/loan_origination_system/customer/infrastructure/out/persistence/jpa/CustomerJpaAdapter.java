@@ -13,10 +13,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Optional;
 
 /**
- * Adaptador de persistencia de clientes con PostgreSQL (perfil {@code postgres}).
+ * Adaptador de persistencia de clientes con JPA: PostgreSQL o MySQL (perfiles {@code postgres} y {@code mysql}).
  */
 @Component
-@Profile("postgres")
+@Profile({"postgres", "mysql"})
 @Transactional
 public class CustomerJpaAdapter implements CustomerCommandPort, CustomerQueryPort {
 

@@ -12,9 +12,10 @@ Gestiona la solicitud de crédito desde la radicación hasta el desembolso: requ
 ![JUnit](https://img.shields.io/badge/JUnit-6-25A162?logo=junit5&logoColor=white)
 ![ArchUnit](https://img.shields.io/badge/ArchUnit-1.5.1-blue)
 [![CI](https://github.com/JairoCastanedaP/loan-origination-system/actions/workflows/ci.yml/badge.svg)](https://github.com/JairoCastanedaP/loan-origination-system/actions/workflows/ci.yml)
-![Pruebas](https://img.shields.io/badge/pruebas-416%20pasando-brightgreen)
+![Pruebas](https://img.shields.io/badge/pruebas-421%20pasando-brightgreen)
 ![Cobertura](https://img.shields.io/badge/cobertura%20domain%2Bapplication-94%25-brightgreen)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
+![MySQL](https://img.shields.io/badge/MySQL-8.4-4479A1?logo=mysql&logoColor=white)
 ![Kafka](https://img.shields.io/badge/Kafka-3.9-231F20?logo=apachekafka&logoColor=white)
 ![OpenAPI](https://img.shields.io/badge/OpenAPI-Swagger%20UI-85EA2D?logo=swagger&logoColor=black)
 ![Estado](https://img.shields.io/badge/estado-en%20construcci%C3%B3n-yellow)
@@ -39,7 +40,7 @@ Proyecto final del curso **Hexagonal Architecture with Java & Spring** (Galaxy T
 | 05 | `architecture/05-rest-adapter` | API REST v1, DTOs, manejo de errores y Swagger | ✅ |
 | 06 | `architecture/06-persistence-adapters` | PostgreSQL (JPA), seguimiento de estados y estadísticas | ✅ |
 | 07 | `architecture/07-integrations` | Eventos a Kafka, notificaciones y job de vencimiento | ✅ |
-| 08 | `architecture/08-rubric-alignment` | Rúbrica: transacciones con decorador, consumidor idempotente, contract test con Testcontainers, JaCoCo, Actuator y CI | ✅ |
+| 08 | `architecture/08-rubric-alignment` | Rúbrica: transacciones con decorador, consumidor idempotente, contract test con Testcontainers, JaCoCo, Actuator, CI y MySQL como segunda base | ✅ |
 | 09 | — | Central de riesgo REST, CSV e imagen Docker de la app | ⏳ |
 
 El detalle de cada fase está en el [roadmap](docs/02-roadmap.md).
@@ -199,7 +200,7 @@ Cada módulo se divide en `domain`, `application` e `infrastructure`. Las prueba
 | API | Spring Web MVC, Jakarta Validation, springdoc-openapi 3.2.1 (Swagger UI) |
 | Pruebas | JUnit 6, AssertJ, Mockito, MockMvc, Testcontainers, ArchUnit 1.5.1, JaCoCo 0.8.15 |
 | Observabilidad y CI | Spring Boot Actuator, GitHub Actions |
-| Persistencia | Spring Data JPA, Hibernate, PostgreSQL 16 |
+| Persistencia | Spring Data JPA, Hibernate, PostgreSQL 16 o MySQL 8.4 (por perfil) |
 | Mensajería | Spring for Apache Kafka, Kafka 3.9 (KRaft) y Kafka UI |
 | Infraestructura local | Docker Compose |
 
@@ -251,13 +252,14 @@ La central de riesgo está simulada: el score son los tres últimos dígitos del
 ./mvnw clean verify
 ```
 
-Ejecuta las 416 pruebas y verifica que la cobertura de domain y application sea de al menos 70 % (hoy 94 %). El contract test con PostgreSQL usa Testcontainers, así que Docker debe estar encendido. Reportes: [`docs/reports/test-report.md`](docs/reports/test-report.md) y [`docs/reports/coverage/index.html`](docs/reports/coverage/index.html).
+Ejecuta las 421 pruebas y verifica que la cobertura de domain y application sea de al menos 70 % (hoy 94 %). El contract test con PostgreSQL y MySQL usa Testcontainers, así que Docker debe estar encendido. Reportes: [`docs/reports/test-report.md`](docs/reports/test-report.md) y [`docs/reports/coverage/index.html`](docs/reports/coverage/index.html).
 
 <details>
 <summary><b>Otras opciones</b></summary>
 
 - Sin Docker, con los datos en memoria y sin Kafka: `./mvnw spring-boot:run -Dspring-boot.run.profiles=memory`
 - Con PostgreSQL pero sin Kafka: `KAFKA_ENABLED=false ./mvnw spring-boot:run`
+- Con MySQL en lugar de PostgreSQL (puerto 3307): `docker compose --profile mysql up -d` y luego `./mvnw spring-boot:run -Dspring-boot.run.profiles=mysql`
 - Otro puerto: `SERVER_PORT=9090 ./mvnw spring-boot:run`
 - Empezar con la base de datos vacía: `docker compose down -v` y luego `docker compose up -d`
 
@@ -315,9 +317,9 @@ Monitoreo (Actuator): `GET /actuator/health` (app y PostgreSQL), `/actuator/info
 | **Ports** (2) | Un `XxxUseCase` (`@FunctionalInterface`) por caso de uso con su `Command`/`Query`; puertos de salida segregados (`XxxCommandPort`, `XxxQueryPort`, `RiskBureauPort`, `StatusHistoryPort`…); excepciones propias de dominio y de aplicación |
 | **Services** (3) | `CreateLoanApplicationService` orquesta cliente, producto y solicitud. Las transacciones las agrega `TransactionalUseCaseDecorator` desde `shared/infrastructure`: un decorador aplicado a todos los casos de uso, sin `@Transactional` en application |
 | **Driving** (2) | REST v1 con DTOs, `@RestControllerAdvice` y OpenAPI; consumidor de Kafka (`LoanApplicationEventsKafkaConsumer`) que invoca `RegisterNotificationUseCase`, **idempotente** por `eventId` y con reintentos y *dead letter topic*; además, el job programado de vencimiento |
-| **Driven** (2) | PostgreSQL con entidades y mappers JPA propios; los eventos salen por `PublishDomainEventsPort` y se publican en Kafka |
-| **Plug & Play** (2) | Perfil `postgres` ↔ `memory` (todos los puertos de persistencia) y `KAFKA_ENABLED=true/false`, sin recompilar (ver abajo) |
-| **Testing** (3) | Dominio sin Spring, servicios con fakes, API con MockMvc, Kafka con mocks, **contract test** del puerto de clientes que heredan la implementación en memoria y la JPA (PostgreSQL con **Testcontainers**), **ArchUnit** y **JaCoCo 94 %** |
+| **Driven** (2) | JPA con entidades y mappers propios, que funciona sobre PostgreSQL o MySQL; los eventos salen por `PublishDomainEventsPort` y se publican en Kafka |
+| **Plug & Play** (2) | Perfiles `postgres` ↔ `mysql` ↔ `memory` (todos los puertos de persistencia) y `KAFKA_ENABLED=true/false`, sin recompilar (ver abajo) |
+| **Testing** (3) | Dominio sin Spring, servicios con fakes, API con MockMvc, Kafka con mocks, **contract test** del puerto de clientes que heredan la implementación en memoria y la JPA (PostgreSQL y MySQL con **Testcontainers**), **ArchUnit** y **JaCoCo 94 %** |
 | **Otros** (2) | CQRS (puertos de comando y de consulta separados), patrón Decorator para transacciones, observabilidad con **Actuator**, resiliencia con reintentos y DLT, y **CI con GitHub Actions** (build, pruebas y cobertura) |
 
 <details>
@@ -325,10 +327,13 @@ Monitoreo (Actuator): `GET /actuator/health` (app y PostgreSQL), `/actuator/info
 
 1. Arrancar con PostgreSQL y Kafka (`./mvnw spring-boot:run`), registrar datos con la colección de Bruno y ver el evento en [Kafka UI](http://localhost:7086) y las notificaciones en `GET /loan-applications/{id}/notifications`.
 2. Detener y arrancar con la otra implementación, sin recompilar:
+   - MySQL en lugar de PostgreSQL (`docker compose --profile mysql up -d`): `java -jar target/loan-origination-system-0.0.1-SNAPSHOT.jar --spring.profiles.active=mysql`
    - Persistencia en memoria y sin Kafka: `java -jar target/loan-origination-system-0.0.1-SNAPSHOT.jar --spring.profiles.active=memory`
    - PostgreSQL sin Kafka: `KAFKA_ENABLED=false java -jar target/loan-origination-system-0.0.1-SNAPSHOT.jar`
 3. Repetir el flujo: los casos de uso son los mismos, solo cambian los adaptadores.
-4. Ejecutar el contract test, que pasa contra las dos implementaciones del puerto: `./mvnw test -Dtest='*ContractTest'`
+4. Ejecutar el contract test, que pasa contra la implementación en memoria y contra el mismo adaptador JPA en PostgreSQL y en MySQL: `./mvnw test -Dtest='*ContractTest'`
+
+PostgreSQL y MySQL usan **un solo adaptador JPA** por agregado: en hexagonal el adaptador es por tecnología, no por motor. Entre los dos motores solo cambian el driver y la URL (`application-postgres.properties` / `application-mysql.properties`); Hibernate se encarga del dialecto.
 
 </details>
 

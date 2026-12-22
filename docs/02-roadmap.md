@@ -223,6 +223,13 @@ Sigue el diseño de la clase 09 del curso (*Kafka Adapter*).
   - Reportes en `docs/reports/`.
 - **Otros:** Actuator (`/actuator/health`, `info`, `metrics`) y GitHub Actions (`.github/workflows/ci.yml`).
 - 416 pruebas en total.
+- **Segunda base de datos (MySQL):**
+  - Perfil `mysql` con `application-mysql.properties` (puerto 3307) y servicio `mysql` en `docker-compose.yml`, que solo arranca con `docker compose --profile mysql up -d`.
+  - Los mismos adaptadores JPA atienden a `postgres` y a `mysql` (`@Profile({"postgres", "mysql"})`). No se duplican entidades, mappers ni adaptadores: el adaptador es por tecnología (JPA), no por motor, y Hibernate resuelve el dialecto.
+  - Ajuste de portabilidad: `last_value` es palabra reservada en MySQL 8, así que la columna se declara citada (`` `last_value` ``) y Hibernate la cita según el dialecto. En PostgreSQL la columna no cambia.
+  - `CustomerJpaAdapterMySqlContractTest`: el mismo contrato y el mismo adaptador, contra MySQL con Testcontainers.
+  - Se ejecutó la colección completa de Bruno (41 peticiones) contra MySQL con las respuestas esperadas.
+  - 421 pruebas en total.
 
 ### 09
 

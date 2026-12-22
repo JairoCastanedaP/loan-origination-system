@@ -11,10 +11,10 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Seguimiento de estados en PostgreSQL (perfil {@code postgres}).
+ * Seguimiento de estados con JPA: PostgreSQL o MySQL (perfiles {@code postgres} y {@code mysql}).
  */
 @Component
-@Profile("postgres")
+@Profile({"postgres", "mysql"})
 @Transactional
 public class StatusHistoryJpaAdapter implements StatusHistoryPort {
 

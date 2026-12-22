@@ -15,7 +15,7 @@ import java.util.Arrays;
  * transversal (como un aspecto): cualquier bean de un paquete {@code ..application.service..} se
  * envuelve a través de sus interfaces {@code XxxUseCase}.
  * <p>
- * Con el perfil {@code postgres} usa el gestor de transacciones de JPA; con {@code memory}, donde no
+ * Con los perfiles {@code postgres} y {@code mysql} usa el gestor de transacciones de JPA; con {@code memory}, donde no
  * hay base de datos, ejecuta sin transacción.
  */
 @Configuration

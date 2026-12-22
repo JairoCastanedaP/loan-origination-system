@@ -12,10 +12,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Optional;
 
 /**
- * Adaptador de persistencia de productos con PostgreSQL (perfil {@code postgres}).
+ * Adaptador de persistencia de productos con JPA: PostgreSQL o MySQL (perfiles {@code postgres} y {@code mysql}).
  */
 @Component
-@Profile("postgres")
+@Profile({"postgres", "mysql"})
 @Transactional
 public class CreditProductJpaAdapter implements CreditProductCommandPort, CreditProductQueryPort {
 

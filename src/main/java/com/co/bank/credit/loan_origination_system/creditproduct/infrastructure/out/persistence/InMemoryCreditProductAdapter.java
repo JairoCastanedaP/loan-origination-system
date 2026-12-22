@@ -14,7 +14,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Adaptador en memoria (perfil {@code memory}), para ejecutar sin base de datos. En el perfil
- * {@code postgres} se usa el adaptador JPA.
+ * {@code postgres} o {@code mysql} se usa el adaptador JPA.
  */
 @Component
 @Profile("memory")

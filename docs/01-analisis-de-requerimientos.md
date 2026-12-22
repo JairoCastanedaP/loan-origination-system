@@ -313,7 +313,7 @@ Las pruebas replican la misma estructura en `src/test/java`.
 | Lenguaje | Java 25 |
 | Framework | Spring Boot 4 (Web, Data JPA, Validation, AMQP) |
 | Build | Maven |
-| Base relacional | PostgreSQL |
+| Base relacional | PostgreSQL (por defecto) o MySQL, por perfil |
 | Mensajería | Kafka (fase 07) |
 | Pruebas | JUnit 6, AssertJ, Mockito, Spring Boot Test y ArchUnit (reglas de arquitectura) |
 | Documentación API | OpenAPI (Swagger) y colección Postman |
@@ -350,6 +350,7 @@ Las pruebas replican la misma estructura en `src/test/java`.
 | 2026-11-24 | Umbrales iniciales: capacidad 40%, score mínimo 500, comité desde 50.000.000 COP, subsanación en 5 días (configurables) |
 | 2026-12-21 | El seguimiento (RF-19) se guarda en PostgreSQL, en la tabla `loan_application_status_history`, en lugar de Cassandra: alimentado por el evento `LoanApplicationStatusChanged` |
 | 2026-12-21 | La mensajería usa Kafka en lugar de RabbitMQ, como se vio en el curso |
+| 2026-12-22 | MySQL se agrega como segunda base intercambiable por perfil, con los mismos adaptadores JPA: el adaptador es por tecnología, no por motor |
 
 **Decisiones abiertas**
 

@@ -19,11 +19,11 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Adaptador de persistencia de solicitudes con PostgreSQL (perfil {@code postgres}).
+ * Adaptador de persistencia de solicitudes con JPA: PostgreSQL o MySQL (perfiles {@code postgres} y {@code mysql}).
  * También entrega el consecutivo anual del número de solicitud.
  */
 @Component
-@Profile("postgres")
+@Profile({"postgres", "mysql"})
 @Transactional
 public class LoanApplicationJpaAdapter
         implements LoanApplicationCommandPort, LoanApplicationQueryPort, ApplicationNumberGeneratorPort {

@@ -16,7 +16,9 @@ public class ApplicationNumberSequenceJpaEntity {
     @Column(name = "sequence_year", nullable = false)
     Integer year;
 
-    @Column(name = "last_value", nullable = false)
+    // LAST_VALUE es palabra reservada en MySQL 8 (función de ventana): las comillas invertidas hacen que
+    // Hibernate la cite según el dialecto ("last_value" en PostgreSQL, `last_value` en MySQL).
+    @Column(name = "`last_value`", nullable = false)
     int lastValue;
 
     protected ApplicationNumberSequenceJpaEntity() {
