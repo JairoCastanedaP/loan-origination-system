@@ -1,0 +1,26 @@
+info:
+  name: cargar-certificado-laboral
+  type: http
+  seq: 4
+
+http:
+  method: POST
+  url: "{{BASE_URL}}/loan-applications/{{LOAN_ID}}/requirements"
+  body:
+    type: json
+    data: |-
+      {
+        "requirementType": "EMPLOYMENT_CERTIFICATE",
+        "documentReference": "docs/certificado-laboral.pdf"
+      }
+  auth: inherit
+
+docs: |-
+  RF-06
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

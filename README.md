@@ -37,7 +37,7 @@ Proyecto final del curso **Hexagonal Architecture with Java & Spring** (Galaxy T
 | 05 | `architecture/05-rest-adapter` | API REST v1, DTOs, manejo de errores y Swagger | ✅ |
 | 06 | `architecture/06-persistence-adapters` | PostgreSQL (JPA), seguimiento de estados y estadísticas | ✅ |
 | 07 | `architecture/07-integrations` | Eventos a Kafka, notificaciones y job de vencimiento | ✅ |
-| 08 | `architecture/08-packaging-deployment` | Central de riesgo REST, CSV, imagen Docker de la app y colección Bruno | ⏳ |
+| 08 | `architecture/08-packaging-deployment` | Central de riesgo REST, CSV e imagen Docker de la app | ⏳ |
 
 El detalle de cada fase está en el [roadmap](docs/02-roadmap.md).
 
@@ -230,6 +230,15 @@ La documentación interactiva queda en [`http://localhost:8085/swagger-ui.html`]
 En [Kafka UI](http://localhost:7086) se ven los mensajes del tópico `loan-application-events`: cada cambio de la solicitud se publica ahí, y el consumidor de notificaciones escribe en el log el aviso al cliente (RF-20). El job de vencimiento (RF-13) corre cada hora.
 
 La central de riesgo está simulada: el score son los tres últimos dígitos del documento. Por ejemplo, CC `1020304750` da 750 y CC `1020304450` da 450, que recibe recomendación de negar.
+
+**Colección de peticiones.** La carpeta [`api-requests/`](api-requests) tiene el flujo listo para ejecutar con [Bruno](https://www.usebruno.com), un cliente de APIs de código abierto. En Bruno: *Open Collection* → elegir la carpeta `api-requests`. Las peticiones de cada carpeta se ejecutan en orden y guardan solas los ids que necesitan las siguientes.
+
+| Carpeta | Qué muestra |
+|---|---|
+| `01-flujo-aprobado` | De registrar el cliente hasta el desembolso, el seguimiento y la encuesta |
+| `02-observacion-y-negacion` | Requisitos faltantes (RN-02), score bajo, observación y subsanación, RN-09a y negación |
+| `03-consultas` | Productos, cliente por documento, estadísticas y vencimiento manual |
+| `04-errores` | Respuestas 400, 404, 409 y 422 |
 
 **Pruebas** (no necesitan base de datos):
 

@@ -1,0 +1,37 @@
+info:
+  name: crear-producto
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{BASE_URL}}/credit-products"
+  body:
+    type: json
+    data: |-
+      {
+        "name": "Libre inversión preferencial",
+        "type": "PERSONAL_LOAN",
+        "annualInterestRate": 18.5,
+        "minAmount": 5000000,
+        "maxAmount": 80000000,
+        "minTermMonths": 12,
+        "maxTermMonths": 48,
+        "studyFee": 60000,
+        "requiredRequirements": [
+          "IDENTITY_DOCUMENT",
+          "EMPLOYMENT_CERTIFICATE",
+          "PAY_STUBS"
+        ]
+      }
+  auth: inherit
+
+docs: |-
+  RF-03
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

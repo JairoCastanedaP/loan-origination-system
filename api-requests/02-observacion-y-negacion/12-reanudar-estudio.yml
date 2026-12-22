@@ -1,0 +1,19 @@
+info:
+  name: reanudar-estudio
+  type: http
+  seq: 12
+
+http:
+  method: POST
+  url: "{{BASE_URL}}/loan-applications/{{LOAN_ID}}/review-resumption"
+  auth: inherit
+
+docs: |-
+  Vuelve a UNDER_REVIEW y descarta la evaluación anterior.
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

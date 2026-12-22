@@ -1,0 +1,25 @@
+info:
+  name: aprobar
+  type: http
+  seq: 8
+
+http:
+  method: POST
+  url: "{{BASE_URL}}/loan-applications/{{LOAN_ID}}/approval"
+  body:
+    type: json
+    data: |-
+      {
+        "decidedBy": "analista-01"
+      }
+  auth: inherit
+
+docs: |-
+  RF-15. La decisión es del analista; si se aparta de la recomendación debe enviar justification.
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

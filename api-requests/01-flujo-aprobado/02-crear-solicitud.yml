@@ -1,0 +1,37 @@
+info:
+  name: crear-solicitud
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{BASE_URL}}/loan-applications"
+  body:
+    type: json
+    data: |-
+      {
+        "customerId": "{{CUSTOMER_ID}}",
+        "creditProductId": "{{PRODUCT_ID}}",
+        "requestedAmount": 10000000,
+        "termMonths": 24
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const body = res.getBody();
+        if (res.getStatus() === 201) {
+          bru.setVar("LOAN_ID", body.data.id);
+        }
+
+docs: |-
+  RF-04 y RF-05. Libre inversión por 10.000.000 a 24 meses. Guarda el id en LOAN_ID.
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

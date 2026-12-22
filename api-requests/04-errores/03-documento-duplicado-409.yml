@@ -1,0 +1,31 @@
+info:
+  name: documento-duplicado-409
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{BASE_URL}}/customers"
+  body:
+    type: json
+    data: |-
+      {
+        "documentType": "CC",
+        "documentNumber": "{{DOCUMENT}}",
+        "firstName": "Laura",
+        "lastName": "Gómez",
+        "email": "laura@example.com",
+        "phone": "3001234567",
+        "monthlyIncome": 5000000
+      }
+  auth: inherit
+
+docs: |-
+  409: ejecuta antes una de las carpetas 01 o 02 para que DOCUMENT ya exista.
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

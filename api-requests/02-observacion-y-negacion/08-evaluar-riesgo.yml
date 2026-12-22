@@ -1,0 +1,19 @@
+info:
+  name: evaluar-riesgo
+  type: http
+  seq: 8
+
+http:
+  method: POST
+  url: "{{BASE_URL}}/loan-applications/{{LOAN_ID}}/risk-assessment"
+  auth: inherit
+
+docs: |-
+  Recomendación esperada: REJECT con motivo INSUFFICIENT_SCORE.
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

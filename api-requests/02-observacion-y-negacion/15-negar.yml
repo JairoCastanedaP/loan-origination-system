@@ -1,0 +1,26 @@
+info:
+  name: negar
+  type: http
+  seq: 15
+
+http:
+  method: POST
+  url: "{{BASE_URL}}/loan-applications/{{LOAN_ID}}/rejection"
+  body:
+    type: json
+    data: |-
+      {
+        "decidedBy": "analista-01",
+        "reason": "Score inferior al mínimo de la política"
+      }
+  auth: inherit
+
+docs: |-
+  RF-15. Negar exige motivo (RN-09).
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
