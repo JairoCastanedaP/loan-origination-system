@@ -11,8 +11,9 @@ Gestiona la solicitud de crédito desde la radicación hasta el desembolso: requ
 ![Maven](https://img.shields.io/badge/Maven-3.10.1-C71A36?logo=apachemaven&logoColor=white)
 ![JUnit](https://img.shields.io/badge/JUnit-6-25A162?logo=junit5&logoColor=white)
 ![ArchUnit](https://img.shields.io/badge/ArchUnit-1.5.1-blue)
-![Pruebas](https://img.shields.io/badge/pruebas-395%20pasando-brightgreen)
+![Pruebas](https://img.shields.io/badge/pruebas-399%20pasando-brightgreen)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
+![Kafka](https://img.shields.io/badge/Kafka-3.9-231F20?logo=apachekafka&logoColor=white)
 ![OpenAPI](https://img.shields.io/badge/OpenAPI-Swagger%20UI-85EA2D?logo=swagger&logoColor=black)
 ![Estado](https://img.shields.io/badge/estado-en%20construcci%C3%B3n-yellow)
 
@@ -35,8 +36,8 @@ Proyecto final del curso **Hexagonal Architecture with Java & Spring** (Galaxy T
 | 04b | `architecture/04b-use-cases-review` | Casos de uso de estudio, decisión, desembolso, vencimiento y consultas | ✅ |
 | 05 | `architecture/05-rest-adapter` | API REST v1, DTOs, manejo de errores y Swagger | ✅ |
 | 06 | `architecture/06-persistence-adapters` | PostgreSQL (JPA), seguimiento de estados y estadísticas | ✅ |
-| 07 | `architecture/07-integrations` | Kafka, job de vencimiento, central de riesgo REST y CSV | ⏳ |
-| 08 | `architecture/08-packaging-deployment` | Imagen Docker de la app, colección Bruno y cierre | ⏳ |
+| 07 | `architecture/07-integrations` | Eventos a Kafka, notificaciones y job de vencimiento | ✅ |
+| 08 | `architecture/08-packaging-deployment` | Central de riesgo REST, CSV, imagen Docker de la app y colección Bruno | ⏳ |
 
 El detalle de cada fase está en el [roadmap](docs/02-roadmap.md).
 
@@ -101,6 +102,7 @@ flowchart LR
     subgraph IN["Adaptadores de entrada"]
         REST["REST + Swagger"]
         JOB["Job de vencimiento"]
+        KIN["Consumidor Kafka<br/>notificaciones"]
     end
     subgraph APP["Aplicación"]
         PIN(["Puertos de entrada<br/>UseCase + Command/Query"])
@@ -114,10 +116,11 @@ flowchart LR
     subgraph OUT["Adaptadores de salida"]
         SQL[("PostgreSQL")]
         RISK["Central de riesgo"]
-        MQ["Kafka (fase 07)"]
+        MQ["Kafka"]
     end
     REST --> PIN
     JOB --> PIN
+    MQ -.-> KIN
     PIN --> SVC
     SVC --> DOM
     SVC --> POUT
@@ -171,7 +174,8 @@ src/main/java/com/co/bank/credit/loan_origination_system/
 ├── loanapplication/   Solicitud de crédito (módulo central)
 │   ├── domain/            LoanApplication, estados, CreditPolicy, eventos, amortización
 │   ├── application/       port/in, port/out, service
-│   └── infrastructure/    config, in/rest, in/event, out/persistence (jpa y memoria), out/riskbureau
+│   └── infrastructure/    config, in/rest, in/event, in/messaging, in/scheduler,
+│                          out/persistence (jpa y memoria), out/messaging/kafka, out/riskbureau
 ├── customer/          Cliente
 ├── creditproduct/     Producto de crédito
 ├── survey/            Encuesta de satisfacción
@@ -190,8 +194,9 @@ Cada módulo se divide en `domain`, `application` e `infrastructure`. Las prueba
 | Build | Maven 3.10.1 (wrapper incluido) |
 | API | Spring Web MVC, Jakarta Validation, springdoc-openapi 3.2.1 (Swagger UI) |
 | Pruebas | JUnit 6, AssertJ, MockMvc, ArchUnit 1.5.1 |
-| Persistencia | Spring Data JPA, Hibernate, PostgreSQL 16 (Docker Compose) |
-| Próximas fases | Kafka |
+| Persistencia | Spring Data JPA, Hibernate, PostgreSQL 16 |
+| Mensajería | Spring for Apache Kafka, Kafka 3.9 (KRaft) y Kafka UI |
+| Infraestructura local | Docker Compose |
 
 ## ▶️ Cómo ejecutar
 
@@ -203,7 +208,7 @@ Requisitos: JDK 25 y Docker.
 cp .env.example .env
 ```
 
-**2. Levantar PostgreSQL** (queda en el puerto 5434):
+**2. Levantar PostgreSQL, Kafka y Kafka UI** (puertos 5434, 9092 y 7086):
 
 ```bash
 docker compose up -d
@@ -222,6 +227,8 @@ La documentación interactiva queda en [`http://localhost:8085/swagger-ui.html`]
 | Libre inversión (24% E.A., 1M a 100M, 12 a 60 meses) | `11111111-1111-4111-8111-111111111111` |
 | Vehículo (19,5% E.A., 5M a 150M, 12 a 72 meses) | `22222222-2222-4222-8222-222222222222` |
 
+En [Kafka UI](http://localhost:7086) se ven los mensajes del tópico `loan-application-events`: cada cambio de la solicitud se publica ahí, y el consumidor de notificaciones escribe en el log el aviso al cliente (RF-20). El job de vencimiento (RF-13) corre cada hora.
+
 La central de riesgo está simulada: el score son los tres últimos dígitos del documento. Por ejemplo, CC `1020304750` da 750 y CC `1020304450` da 450, que recibe recomendación de negar.
 
 **Pruebas** (no necesitan base de datos):
@@ -230,12 +237,13 @@ La central de riesgo está simulada: el score son los tres últimos dígitos del
 ./mvnw clean verify
 ```
 
-Ejecuta las 395 pruebas: dominio, casos de uso, reglas de arquitectura y la API de punta a punta.
+Ejecuta las 399 pruebas: dominio, casos de uso, reglas de arquitectura y la API de punta a punta.
 
 <details>
 <summary><b>Otras opciones</b></summary>
 
-- Sin Docker ni base de datos, con los datos en memoria: `./mvnw spring-boot:run -Dspring-boot.run.profiles=memory`
+- Sin Docker, con los datos en memoria y sin Kafka: `./mvnw spring-boot:run -Dspring-boot.run.profiles=memory`
+- Con PostgreSQL pero sin Kafka: `KAFKA_ENABLED=false ./mvnw spring-boot:run`
 - Otro puerto: `SERVER_PORT=9090 ./mvnw spring-boot:run`
 - Empezar con la base de datos vacía: `docker compose down -v` y luego `docker compose up -d`
 
