@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>GetLoanStatisticsService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">loan-origination-system</a> &gt; <a href="index.source.html" class="el_package">com.co.bank.credit.loan_origination_system.statistics.application.service</a> &gt; <span class="el_source">GetLoanStatisticsService.java</span></div><h1>GetLoanStatisticsService.java</h1><pre class="source lang-java linenums">package com.co.bank.credit.loan_origination_system.statistics.application.service;
+
+import com.co.bank.credit.loan_origination_system.creditproduct.application.port.in.model.CreditProductView;
+import com.co.bank.credit.loan_origination_system.creditproduct.application.port.out.CreditProductQueryPort;
+import com.co.bank.credit.loan_origination_system.creditproduct.domain.CreditProductId;
+import com.co.bank.credit.loan_origination_system.loanapplication.application.port.in.model.LoanApplicationView;
+import com.co.bank.credit.loan_origination_system.loanapplication.application.port.out.LoanApplicationQueryPort;
+import com.co.bank.credit.loan_origination_system.statistics.application.port.in.GetLoanStatisticsUseCase;
+import com.co.bank.credit.loan_origination_system.statistics.application.port.in.model.LoanStatisticsView;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.TreeMap;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+/**
+ * Calcula las estadísticas a partir de las vistas de las solicitudes. Es una consulta de solo lectura:
+ * no modifica ningún agregado.
+ */
+public class GetLoanStatisticsService implements GetLoanStatisticsUseCase {
+
+    private final LoanApplicationQueryPort loanApplicationQueryPort;
+    private final CreditProductQueryPort creditProductQueryPort;
+
+    public GetLoanStatisticsService(LoanApplicationQueryPort loanApplicationQueryPort,
+<span class="fc" id="L32">                                    CreditProductQueryPort creditProductQueryPort) {</span>
+<span class="fc" id="L33">        this.loanApplicationQueryPort = Objects.requireNonNull(loanApplicationQueryPort,</span>
+                &quot;loanApplicationQueryPort cannot be null&quot;);
+<span class="fc" id="L35">        this.creditProductQueryPort = Objects.requireNonNull(creditProductQueryPort,</span>
+                &quot;creditProductQueryPort cannot be null&quot;);
+<span class="fc" id="L37">    }</span>
+
+    @Override
+    public LoanStatisticsView getStatistics() {
+<span class="fc" id="L41">        List&lt;LoanApplicationView&gt; applications = loanApplicationQueryPort.findAllViews();</span>
+
+<span class="fc" id="L43">        Map&lt;String, Long&gt; byStatus = applications.stream()</span>
+<span class="fc" id="L44">                .collect(Collectors.groupingBy(LoanApplicationView::status, TreeMap::new, Collectors.counting()));</span>
+<span class="fc" id="L45">        Map&lt;String, Long&gt; byProduct = applications.stream()</span>
+<span class="fc" id="L46">                .collect(Collectors.groupingBy(a -&gt; productName(a.creditProductId()), TreeMap::new,</span>
+<span class="fc" id="L47">                        Collectors.counting()));</span>
+
+<span class="fc bfc" id="L49" title="All 2 branches covered.">        List&lt;LoanApplicationView&gt; decided = applications.stream().filter(a -&gt; a.decision() != null).toList();</span>
+<span class="fc" id="L50">        long approved = decided.stream().filter(a -&gt; a.decision().approved()).count();</span>
+<span class="fc" id="L51">        long rejected = decided.size() - approved;</span>
+
+<span class="pc bpc" id="L53" title="1 of 2 branches missed.">        BigDecimal approvalRate = decided.isEmpty() ? null</span>
+<span class="fc" id="L54">                : BigDecimal.valueOf(approved).divide(BigDecimal.valueOf(decided.size()), 4, RoundingMode.HALF_EVEN);</span>
+<span class="pc bpc" id="L55" title="1 of 2 branches missed.">        BigDecimal averageAmount = applications.isEmpty() ? null</span>
+<span class="fc" id="L56">                : applications.stream().map(LoanApplicationView::requestedAmount)</span>
+<span class="fc" id="L57">                .reduce(BigDecimal.ZERO, BigDecimal::add)</span>
+<span class="fc" id="L58">                .divide(BigDecimal.valueOf(applications.size()), 2, RoundingMode.HALF_EVEN);</span>
+<span class="pc bpc" id="L59" title="1 of 2 branches missed.">        BigDecimal averageResponseHours = decided.isEmpty() ? null</span>
+<span class="fc" id="L60">                : BigDecimal.valueOf(decided.stream()</span>
+<span class="fc" id="L61">                        .mapToLong(a -&gt; Duration.between(a.createdAt(), a.decision().decidedAt()).toMinutes())</span>
+<span class="fc" id="L62">                        .average().orElse(0))</span>
+<span class="fc" id="L63">                .divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_EVEN);</span>
+<span class="fc" id="L64">        Map&lt;String, Long&gt; rejectionReasons = decided.stream()</span>
+<span class="pc bpc" id="L65" title="1 of 2 branches missed.">                .filter(a -&gt; !a.decision().approved())</span>
+<span class="fc" id="L66">                .collect(Collectors.groupingBy(a -&gt; a.decision().justification(), TreeMap::new,</span>
+<span class="fc" id="L67">                        Collectors.counting()));</span>
+
+<span class="fc" id="L69">        return new LoanStatisticsView(applications.size(), byStatus, byProduct, decided.size(), approved, rejected,</span>
+                approvalRate, averageAmount, averageResponseHours, rejectionReasons);
+    }
+
+    private String productName(UUID productId) {
+<span class="fc" id="L74">        return creditProductQueryPort.findViewById(CreditProductId.of(productId))</span>
+<span class="fc" id="L75">                .map(CreditProductView::name)</span>
+<span class="fc" id="L76">                .orElse(productId.toString());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

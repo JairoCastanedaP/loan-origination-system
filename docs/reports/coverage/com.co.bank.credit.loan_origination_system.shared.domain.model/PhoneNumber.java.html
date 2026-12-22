@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>PhoneNumber.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">loan-origination-system</a> &gt; <a href="index.source.html" class="el_package">com.co.bank.credit.loan_origination_system.shared.domain.model</a> &gt; <span class="el_source">PhoneNumber.java</span></div><h1>PhoneNumber.java</h1><pre class="source lang-java linenums">package com.co.bank.credit.loan_origination_system.shared.domain.model;
+
+import java.util.regex.Pattern;
+
+import static com.co.bank.credit.loan_origination_system.shared.domain.utils.Validate.requireNonBlank;
+import static com.co.bank.credit.loan_origination_system.shared.domain.utils.Validate.requirePattern;
+
+/**
+ * Número telefónico colombiano de 10 dígitos: celular (3XX XXX XXXX)
+ * o fijo con indicativo (60X XXX XXXX). Acepta el prefijo +57 y separadores
+ * (espacios, guiones, puntos, paréntesis), que se eliminan al normalizar.
+ */
+public final class PhoneNumber {
+
+    private static final String COUNTRY_CODE = &quot;57&quot;;
+<span class="fc" id="L16">    private static final Pattern SEPARATORS = Pattern.compile(&quot;[\\s().-]&quot;);</span>
+<span class="fc" id="L17">    private static final Pattern PHONE_PATTERN = Pattern.compile(&quot;^(3\\d{9}|60\\d{8})$&quot;);</span>
+
+    private final String value;
+
+<span class="fc" id="L21">    private PhoneNumber(String value) {</span>
+<span class="fc" id="L22">        this.value = value;</span>
+<span class="fc" id="L23">    }</span>
+
+    public static PhoneNumber of(String value) {
+<span class="fc" id="L26">        String normalized = SEPARATORS.matcher(requireNonBlank(value, &quot;Phone number cannot be null or blank&quot;))</span>
+<span class="fc" id="L27">                .replaceAll(&quot;&quot;);</span>
+<span class="fc bfc" id="L28" title="All 2 branches covered.">        if (normalized.startsWith(&quot;+&quot;)) {</span>
+<span class="fc" id="L29">            normalized = normalized.substring(1);</span>
+        }
+<span class="pc bpc" id="L31" title="1 of 4 branches missed.">        if (normalized.length() == 12 &amp;&amp; normalized.startsWith(COUNTRY_CODE)) {</span>
+<span class="fc" id="L32">            normalized = normalized.substring(COUNTRY_CODE.length());</span>
+        }
+<span class="fc" id="L34">        requirePattern(normalized, PHONE_PATTERN, &quot;Invalid Colombian phone number: &quot; + value);</span>
+<span class="fc" id="L35">        return new PhoneNumber(normalized);</span>
+    }
+
+    public boolean isMobile() {
+<span class="fc" id="L39">        return value.startsWith(&quot;3&quot;);</span>
+    }
+
+    public String getValue() {
+<span class="fc" id="L43">        return value;</span>
+    }
+
+    @Override
+    public boolean equals(Object o) {
+<span class="nc bnc" id="L48" title="All 2 branches missed.">        if (!(o instanceof PhoneNumber that)) return false;</span>
+<span class="nc" id="L49">        return value.equals(that.value);</span>
+    }
+
+    @Override
+    public int hashCode() {
+<span class="nc" id="L54">        return value.hashCode();</span>
+    }
+
+    @Override
+    public String toString() {
+<span class="nc" id="L59">        return value;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

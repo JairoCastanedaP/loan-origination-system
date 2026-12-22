@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Customer.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">loan-origination-system</a> &gt; <a href="index.source.html" class="el_package">com.co.bank.credit.loan_origination_system.customer.domain</a> &gt; <span class="el_source">Customer.java</span></div><h1>Customer.java</h1><pre class="source lang-java linenums">package com.co.bank.credit.loan_origination_system.customer.domain;
+
+import com.co.bank.credit.loan_origination_system.shared.domain.exception.ValueObjectException;
+import com.co.bank.credit.loan_origination_system.shared.domain.kernel.AggregateRoot;
+import com.co.bank.credit.loan_origination_system.shared.domain.model.DocumentNumber;
+import com.co.bank.credit.loan_origination_system.shared.domain.model.Email;
+import com.co.bank.credit.loan_origination_system.shared.domain.model.FirstName;
+import com.co.bank.credit.loan_origination_system.shared.domain.model.LastName;
+import com.co.bank.credit.loan_origination_system.shared.domain.model.Money;
+import com.co.bank.credit.loan_origination_system.shared.domain.model.PhoneNumber;
+
+import static com.co.bank.credit.loan_origination_system.shared.domain.utils.Validate.requireNonNull;
+
+/**
+ * Cliente que solicita créditos. Su ingreso mensual se usa para calcular la capacidad de pago.
+ */
+public final class Customer extends AggregateRoot&lt;CustomerId&gt; {
+
+    private final DocumentNumber document;
+    private final FirstName firstName;
+    private final LastName lastName;
+    private Email email;
+    private PhoneNumber phone;
+    private Money monthlyIncome;
+
+    private Customer(CustomerId id, DocumentNumber document, FirstName firstName, LastName lastName,
+                     Email email, PhoneNumber phone, Money monthlyIncome) {
+<span class="fc" id="L28">        super(id);</span>
+<span class="fc" id="L29">        this.document = requireNonNull(document, &quot;Document cannot be null&quot;);</span>
+<span class="fc" id="L30">        this.firstName = requireNonNull(firstName, &quot;First name cannot be null&quot;);</span>
+<span class="fc" id="L31">        this.lastName = requireNonNull(lastName, &quot;Last name cannot be null&quot;);</span>
+<span class="fc" id="L32">        this.email = requireNonNull(email, &quot;Email cannot be null&quot;);</span>
+<span class="fc" id="L33">        this.phone = requireNonNull(phone, &quot;Phone cannot be null&quot;);</span>
+<span class="fc" id="L34">        this.monthlyIncome = requirePositiveIncome(monthlyIncome);</span>
+<span class="fc" id="L35">    }</span>
+
+    public static Customer create(CustomerId id, DocumentNumber document, FirstName firstName, LastName lastName,
+                                  Email email, PhoneNumber phone, Money monthlyIncome) {
+<span class="fc" id="L39">        return new Customer(id, document, firstName, lastName, email, phone, monthlyIncome);</span>
+    }
+
+    public static Customer reconstitute(CustomerId id, DocumentNumber document, FirstName firstName,
+                                        LastName lastName, Email email, PhoneNumber phone, Money monthlyIncome) {
+<span class="fc" id="L44">        return new Customer(id, document, firstName, lastName, email, phone, monthlyIncome);</span>
+    }
+
+    public void updateContact(Email newEmail, PhoneNumber newPhone) {
+<span class="fc" id="L48">        this.email = requireNonNull(newEmail, &quot;Email cannot be null&quot;);</span>
+<span class="fc" id="L49">        this.phone = requireNonNull(newPhone, &quot;Phone cannot be null&quot;);</span>
+<span class="fc" id="L50">    }</span>
+
+    public void updateMonthlyIncome(Money newIncome) {
+<span class="fc" id="L53">        this.monthlyIncome = requirePositiveIncome(newIncome);</span>
+<span class="fc" id="L54">    }</span>
+
+    public String fullName() {
+<span class="fc" id="L57">        return firstName.getValue() + &quot; &quot; + lastName.getValue();</span>
+    }
+
+    private static Money requirePositiveIncome(Money income) {
+<span class="fc" id="L61">        requireNonNull(income, &quot;Monthly income cannot be null&quot;);</span>
+<span class="fc bfc" id="L62" title="All 2 branches covered.">        if (income.isZero()) {</span>
+<span class="fc" id="L63">            throw new ValueObjectException(&quot;Monthly income must be greater than zero&quot;);</span>
+        }
+<span class="fc" id="L65">        return income;</span>
+    }
+
+<span class="fc" id="L68">    public DocumentNumber getDocument() { return document; }</span>
+<span class="fc" id="L69">    public FirstName getFirstName() { return firstName; }</span>
+<span class="fc" id="L70">    public LastName getLastName() { return lastName; }</span>
+<span class="fc" id="L71">    public Email getEmail() { return email; }</span>
+<span class="fc" id="L72">    public PhoneNumber getPhone() { return phone; }</span>
+<span class="fc" id="L73">    public Money getMonthlyIncome() { return monthlyIncome; }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

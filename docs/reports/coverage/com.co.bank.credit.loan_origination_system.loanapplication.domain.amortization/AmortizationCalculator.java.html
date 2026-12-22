@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AmortizationCalculator.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">loan-origination-system</a> &gt; <a href="index.source.html" class="el_package">com.co.bank.credit.loan_origination_system.loanapplication.domain.amortization</a> &gt; <span class="el_source">AmortizationCalculator.java</span></div><h1>AmortizationCalculator.java</h1><pre class="source lang-java linenums">package com.co.bank.credit.loan_origination_system.loanapplication.domain.amortization;
+
+import com.co.bank.credit.loan_origination_system.creditproduct.domain.InterestRate;
+import com.co.bank.credit.loan_origination_system.creditproduct.domain.Term;
+import com.co.bank.credit.loan_origination_system.shared.domain.model.Money;
+
+import java.math.BigDecimal;
+import java.math.MathContext;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+
+import static com.co.bank.credit.loan_origination_system.shared.domain.utils.Validate.requireNonNull;
+
+/**
+ * Servicio de dominio para el sistema de amortización francés (cuota fija), RN-04.
+ * &lt;p&gt;
+ * Cuota = P · r / (1 − (1 + r)^−n), con r = tasa mensual equivalente y n = plazo en meses.
+ * Cada mes: interés = saldo · r; capital = cuota − interés. La última cuota abona
+ * todo el saldo restante, así la suma del capital es exactamente igual al monto prestado.
+ */
+public final class AmortizationCalculator {
+
+<span class="fc" id="L25">    private static final MathContext PRECISION = new MathContext(20, RoundingMode.HALF_EVEN);</span>
+
+    private AmortizationCalculator() {
+    }
+
+    public static Money monthlyInstallment(Money principal, InterestRate rate, Term term) {
+<span class="fc" id="L31">        requireNonNull(principal, &quot;Principal cannot be null&quot;);</span>
+<span class="fc" id="L32">        requireNonNull(rate, &quot;Interest rate cannot be null&quot;);</span>
+<span class="fc" id="L33">        requireNonNull(term, &quot;Term cannot be null&quot;);</span>
+
+<span class="fc" id="L35">        BigDecimal r = rate.monthlyFraction();</span>
+<span class="fc" id="L36">        BigDecimal factor = BigDecimal.ONE.add(r).pow(term.getMonths(), PRECISION);</span>
+<span class="fc" id="L37">        BigDecimal payment = principal.getAmount()</span>
+<span class="fc" id="L38">                .multiply(r, PRECISION)</span>
+<span class="fc" id="L39">                .multiply(factor, PRECISION)</span>
+<span class="fc" id="L40">                .divide(factor.subtract(BigDecimal.ONE), PRECISION);</span>
+<span class="fc" id="L41">        return Money.of(payment, principal.getCurrency());</span>
+    }
+
+    /**
+     * @param startDate fecha base; la cuota i vence startDate + i meses
+     */
+    public static PaymentPlan paymentPlan(Money principal, InterestRate rate, Term term, LocalDate startDate) {
+<span class="fc" id="L48">        requireNonNull(startDate, &quot;Start date cannot be null&quot;);</span>
+<span class="fc" id="L49">        Money payment = monthlyInstallment(principal, rate, term);</span>
+<span class="fc" id="L50">        BigDecimal r = rate.monthlyFraction();</span>
+
+<span class="fc" id="L52">        List&lt;Installment&gt; installments = new ArrayList&lt;&gt;(term.getMonths());</span>
+<span class="fc" id="L53">        Money balance = principal;</span>
+<span class="fc bfc" id="L54" title="All 2 branches covered.">        for (int i = 1; i &lt;= term.getMonths(); i++) {</span>
+<span class="fc" id="L55">            Money interest = balance.multiply(r);</span>
+<span class="fc bfc" id="L56" title="All 2 branches covered.">            boolean last = i == term.getMonths();</span>
+<span class="fc bfc" id="L57" title="All 2 branches covered.">            Money principalPart = last ? balance : payment.subtract(interest);</span>
+<span class="fc bfc" id="L58" title="All 2 branches covered.">            Money installmentPayment = last ? principalPart.add(interest) : payment;</span>
+<span class="fc" id="L59">            balance = balance.subtract(principalPart);</span>
+<span class="fc" id="L60">            installments.add(new Installment(i, startDate.plusMonths(i), installmentPayment, principalPart,</span>
+                    interest, balance));
+        }
+<span class="fc" id="L63">        return PaymentPlan.of(installments);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

@@ -25,7 +25,8 @@ Este roadmap muestra cómo evoluciona el Loan Origination System, fase por fase.
 | 05 | architecture/05-rest-adapter | API REST v1, DTOs, manejo de errores, Swagger y adaptadores temporales en memoria | ✅ |
 | 06 | architecture/06-persistence-adapters | PostgreSQL con Spring Data JPA, perfiles `postgres`/`memory`, seguimiento (RF-19) y estadísticas (RF-22) | ✅ |
 | 07 | architecture/07-integrations | Eventos de la solicitud a Kafka, consumidor de notificaciones y job de vencimiento | ✅ |
-| 08 | architecture/08-packaging-deployment | Central de riesgo REST, CSV e imagen Docker de la app | ⏳ |
+| 08 | architecture/08-rubric-alignment | Ajustes a la rúbrica: decorador transaccional, consumidor idempotente, contract test, JaCoCo, Actuator y CI | ✅ |
+| 09 | — | Central de riesgo REST, CSV e imagen Docker de la app | ⏳ |
 
 ## 4. Detalle de las fases
 
@@ -208,6 +209,21 @@ Sigue el diseño de la clase 09 del curso (*Kafka Adapter*).
 - Las variables de la colección (`BASE_URL`, `PRODUCT_ID`…) y los scripts guardan los ids entre peticiones. El documento del cliente se genera en cada ejecución y termina en 750 o en 450 para obtener el score deseado de la central simulada.
 - Se ejecutó completa contra la API: todas las respuestas fueron las esperadas.
 
-### 08
+### 08 — Ajustes a la rúbrica de calificación
+
+- **Services:** `TransactionalUseCaseDecorator` (en `shared/infrastructure/transaction`) envuelve cada caso de uso en una transacción mediante un `BeanPostProcessor`. Application sigue sin Spring. Con el perfil `memory` ejecuta sin transacción.
+- **Driving:**
+  - Nuevo módulo `notification`. `LoanApplicationEventsKafkaConsumer` invoca `RegisterNotificationUseCase`.
+  - Es idempotente: el `eventId` es la llave de `customer_notifications` y el caso de uso descarta eventos ya procesados.
+  - Errores: 2 reintentos y luego `loan-application-events.DLT`.
+  - Consulta: `GET /loan-applications/{id}/notifications`.
+- **Testing:**
+  - Contract test `CustomerPersistenceContractTest`, heredado por la implementación en memoria y por la JPA con PostgreSQL en Testcontainers.
+  - JaCoCo sobre domain y application, con mínimo de 70 % (hoy 94 %).
+  - Reportes en `docs/reports/`.
+- **Otros:** Actuator (`/actuator/health`, `info`, `metrics`) y GitHub Actions (`.github/workflows/ci.yml`).
+- 416 pruebas en total.
+
+### 09
 
 Se detalla al iniciar la fase.

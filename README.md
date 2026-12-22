@@ -11,7 +11,9 @@ Gestiona la solicitud de crédito desde la radicación hasta el desembolso: requ
 ![Maven](https://img.shields.io/badge/Maven-3.10.1-C71A36?logo=apachemaven&logoColor=white)
 ![JUnit](https://img.shields.io/badge/JUnit-6-25A162?logo=junit5&logoColor=white)
 ![ArchUnit](https://img.shields.io/badge/ArchUnit-1.5.1-blue)
-![Pruebas](https://img.shields.io/badge/pruebas-399%20pasando-brightgreen)
+[![CI](https://github.com/JairoCastanedaP/loan-origination-system/actions/workflows/ci.yml/badge.svg)](https://github.com/JairoCastanedaP/loan-origination-system/actions/workflows/ci.yml)
+![Pruebas](https://img.shields.io/badge/pruebas-416%20pasando-brightgreen)
+![Cobertura](https://img.shields.io/badge/cobertura%20domain%2Bapplication-94%25-brightgreen)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
 ![Kafka](https://img.shields.io/badge/Kafka-3.9-231F20?logo=apachekafka&logoColor=white)
 ![OpenAPI](https://img.shields.io/badge/OpenAPI-Swagger%20UI-85EA2D?logo=swagger&logoColor=black)
@@ -37,7 +39,8 @@ Proyecto final del curso **Hexagonal Architecture with Java & Spring** (Galaxy T
 | 05 | `architecture/05-rest-adapter` | API REST v1, DTOs, manejo de errores y Swagger | ✅ |
 | 06 | `architecture/06-persistence-adapters` | PostgreSQL (JPA), seguimiento de estados y estadísticas | ✅ |
 | 07 | `architecture/07-integrations` | Eventos a Kafka, notificaciones y job de vencimiento | ✅ |
-| 08 | `architecture/08-packaging-deployment` | Central de riesgo REST, CSV e imagen Docker de la app | ⏳ |
+| 08 | `architecture/08-rubric-alignment` | Rúbrica: transacciones con decorador, consumidor idempotente, contract test con Testcontainers, JaCoCo, Actuator y CI | ✅ |
+| 09 | — | Central de riesgo REST, CSV e imagen Docker de la app | ⏳ |
 
 El detalle de cada fase está en el [roadmap](docs/02-roadmap.md).
 
@@ -180,6 +183,7 @@ src/main/java/com/co/bank/credit/loan_origination_system/
 ├── creditproduct/     Producto de crédito
 ├── survey/            Encuesta de satisfacción
 ├── statistics/        Estadísticas (RF-22)
+├── notification/      Notificaciones al cliente desde Kafka (RF-20), idempotentes
 └── shared/            AggregateRoot, DomainEvent, VOs, excepciones y puertos comunes
 ```
 
@@ -193,7 +197,8 @@ Cada módulo se divide en `domain`, `application` e `infrastructure`. Las prueba
 | Framework | Spring Boot 4.1.2 |
 | Build | Maven 3.10.1 (wrapper incluido) |
 | API | Spring Web MVC, Jakarta Validation, springdoc-openapi 3.2.1 (Swagger UI) |
-| Pruebas | JUnit 6, AssertJ, MockMvc, ArchUnit 1.5.1 |
+| Pruebas | JUnit 6, AssertJ, Mockito, MockMvc, Testcontainers, ArchUnit 1.5.1, JaCoCo 0.8.15 |
+| Observabilidad y CI | Spring Boot Actuator, GitHub Actions |
 | Persistencia | Spring Data JPA, Hibernate, PostgreSQL 16 |
 | Mensajería | Spring for Apache Kafka, Kafka 3.9 (KRaft) y Kafka UI |
 | Infraestructura local | Docker Compose |
@@ -246,7 +251,7 @@ La central de riesgo está simulada: el score son los tres últimos dígitos del
 ./mvnw clean verify
 ```
 
-Ejecuta las 399 pruebas: dominio, casos de uso, reglas de arquitectura y la API de punta a punta.
+Ejecuta las 416 pruebas y verifica que la cobertura de domain y application sea de al menos 70 % (hoy 94 %). El contract test con PostgreSQL usa Testcontainers, así que Docker debe estar encendido. Reportes: [`docs/reports/test-report.md`](docs/reports/test-report.md) y [`docs/reports/coverage/index.html`](docs/reports/coverage/index.html).
 
 <details>
 <summary><b>Otras opciones</b></summary>
@@ -286,9 +291,44 @@ Ejecuta las 399 pruebas: dominio, casos de uso, reglas de arquitectura y la API 
 | POST | `/api/v1/loan-applications/{id}/cancellation` | Cancelar |
 | POST | `/api/v1/loan-applications/expirations` | Vencer solicitudes sin subsanar |
 | POST | `/api/v1/surveys` | Responder encuesta |
+| GET | `/api/v1/loan-applications/{id}/notifications` | Notificaciones enviadas al cliente (RF-20) |
 | GET | `/api/v1/statistics` | Consultar estadísticas (RF-22) |
 
 Errores: 400 datos inválidos, 404 no encontrado, 409 duplicado y 422 regla de negocio incumplida, con el código de la regla en `code`.
+
+Monitoreo (Actuator): `GET /actuator/health` (app y PostgreSQL), `/actuator/info` y `/actuator/metrics`.
+
+**Tópicos de Kafka**
+
+| Tópico | Contenido |
+|---|---|
+| `loan-application-events` | Cada evento de la solicitud (`LoanApplicationEventMessage` en JSON, clave = id de la solicitud) |
+| `loan-application-events.DLT` | Mensajes que el consumidor no pudo procesar después de 2 reintentos |
+
+</details>
+
+## ✅ Cumplimiento de la rúbrica
+
+| Criterio | Dónde está |
+|---|---|
+| **Domain** (4) | 4 agregados relacionados (`LoanApplication`, `CreditProduct`, `Customer`, `Survey`) con VOs, invariantes en las fábricas `create`/`reconstitute`, 11 estados con `transitionTo` y 8 eventos de dominio. Sin setters ni anotaciones de framework |
+| **Ports** (2) | Un `XxxUseCase` (`@FunctionalInterface`) por caso de uso con su `Command`/`Query`; puertos de salida segregados (`XxxCommandPort`, `XxxQueryPort`, `RiskBureauPort`, `StatusHistoryPort`…); excepciones propias de dominio y de aplicación |
+| **Services** (3) | `CreateLoanApplicationService` orquesta cliente, producto y solicitud. Las transacciones las agrega `TransactionalUseCaseDecorator` desde `shared/infrastructure`: un decorador aplicado a todos los casos de uso, sin `@Transactional` en application |
+| **Driving** (2) | REST v1 con DTOs, `@RestControllerAdvice` y OpenAPI; consumidor de Kafka (`LoanApplicationEventsKafkaConsumer`) que invoca `RegisterNotificationUseCase`, **idempotente** por `eventId` y con reintentos y *dead letter topic*; además, el job programado de vencimiento |
+| **Driven** (2) | PostgreSQL con entidades y mappers JPA propios; los eventos salen por `PublishDomainEventsPort` y se publican en Kafka |
+| **Plug & Play** (2) | Perfil `postgres` ↔ `memory` (todos los puertos de persistencia) y `KAFKA_ENABLED=true/false`, sin recompilar (ver abajo) |
+| **Testing** (3) | Dominio sin Spring, servicios con fakes, API con MockMvc, Kafka con mocks, **contract test** del puerto de clientes que heredan la implementación en memoria y la JPA (PostgreSQL con **Testcontainers**), **ArchUnit** y **JaCoCo 94 %** |
+| **Otros** (2) | CQRS (puertos de comando y de consulta separados), patrón Decorator para transacciones, observabilidad con **Actuator**, resiliencia con reintentos y DLT, y **CI con GitHub Actions** (build, pruebas y cobertura) |
+
+<details>
+<summary><b>🔌 Demostración de Plug &amp; Play</b></summary>
+
+1. Arrancar con PostgreSQL y Kafka (`./mvnw spring-boot:run`), registrar datos con la colección de Bruno y ver el evento en [Kafka UI](http://localhost:7086) y las notificaciones en `GET /loan-applications/{id}/notifications`.
+2. Detener y arrancar con la otra implementación, sin recompilar:
+   - Persistencia en memoria y sin Kafka: `java -jar target/loan-origination-system-0.0.1-SNAPSHOT.jar --spring.profiles.active=memory`
+   - PostgreSQL sin Kafka: `KAFKA_ENABLED=false java -jar target/loan-origination-system-0.0.1-SNAPSHOT.jar`
+3. Repetir el flujo: los casos de uso son los mismos, solo cambian los adaptadores.
+4. Ejecutar el contract test, que pasa contra las dos implementaciones del puerto: `./mvnw test -Dtest='*ContractTest'`
 
 </details>
 
@@ -296,6 +336,10 @@ Errores: 400 datos inválidos, 404 no encontrado, 409 duplicado y 422 regla de n
 
 - [Análisis de requerimientos](docs/01-analisis-de-requerimientos.md): alcance, actores, requerimientos funcionales y no funcionales, reglas de negocio y modelo de dominio.
 - [Roadmap de entregas](docs/02-roadmap.md): fases, ramas y detalle de lo construido en cada una.
+
+## 🙏 Créditos
+
+El diseño de capas, la organización por módulo, los `XxxConfig` con `@Bean`, el sobre `Response<T>`, el manejo global de errores y la integración con Kafka siguen el proyecto de clase `api-citas-medicas` del curso *Hexagonal Architecture with Java & Spring* (Galaxy Training, instructor Aristedes Novoa). El caso de negocio, el dominio y el resto del código son propios.
 
 ## 👤 Autor
 

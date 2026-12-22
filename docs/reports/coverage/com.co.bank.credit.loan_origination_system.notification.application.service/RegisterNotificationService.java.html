@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RegisterNotificationService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">loan-origination-system</a> &gt; <a href="index.source.html" class="el_package">com.co.bank.credit.loan_origination_system.notification.application.service</a> &gt; <span class="el_source">RegisterNotificationService.java</span></div><h1>RegisterNotificationService.java</h1><pre class="source lang-java linenums">package com.co.bank.credit.loan_origination_system.notification.application.service;
+
+import com.co.bank.credit.loan_origination_system.notification.application.port.in.RegisterNotificationUseCase;
+import com.co.bank.credit.loan_origination_system.notification.application.port.in.command.RegisterNotificationCommand;
+import com.co.bank.credit.loan_origination_system.notification.application.port.in.model.NotificationView;
+import com.co.bank.credit.loan_origination_system.notification.application.port.out.NotificationRepositoryPort;
+import com.co.bank.credit.loan_origination_system.notification.application.port.out.NotificationSenderPort;
+
+import java.time.Clock;
+import java.util.Map;
+import java.util.Objects;
+
+public class RegisterNotificationService implements RegisterNotificationUseCase {
+
+    /** Eventos que se notifican al cliente y el texto de cada uno. */
+<span class="fc" id="L16">    private static final Map&lt;String, String&gt; MESSAGES = Map.of(</span>
+            &quot;loan-application.submitted&quot;, &quot;Recibimos tu solicitud&quot;,
+            &quot;loan-application.observed&quot;, &quot;Tu solicitud tiene observaciones por subsanar&quot;,
+            &quot;loan-application.approved&quot;, &quot;Tu crédito fue aprobado&quot;,
+            &quot;loan-application.rejected&quot;, &quot;Tu solicitud fue negada&quot;,
+            &quot;loan-application.disbursed&quot;, &quot;Tu crédito fue desembolsado&quot;,
+            &quot;loan-application.expired&quot;, &quot;Tu solicitud venció por no subsanar a tiempo&quot;);
+
+    private final NotificationRepositoryPort notificationRepositoryPort;
+    private final NotificationSenderPort notificationSenderPort;
+    private final Clock clock;
+
+    public RegisterNotificationService(NotificationRepositoryPort notificationRepositoryPort,
+<span class="fc" id="L29">                                       NotificationSenderPort notificationSenderPort, Clock clock) {</span>
+<span class="fc" id="L30">        this.notificationRepositoryPort = Objects.requireNonNull(notificationRepositoryPort,</span>
+                &quot;notificationRepositoryPort cannot be null&quot;);
+<span class="fc" id="L32">        this.notificationSenderPort = Objects.requireNonNull(notificationSenderPort,</span>
+                &quot;notificationSenderPort cannot be null&quot;);
+<span class="fc" id="L34">        this.clock = Objects.requireNonNull(clock, &quot;clock cannot be null&quot;);</span>
+<span class="fc" id="L35">    }</span>
+
+    @Override
+    public boolean register(RegisterNotificationCommand command) {
+<span class="fc" id="L39">        Objects.requireNonNull(command, &quot;command cannot be null&quot;);</span>
+<span class="fc" id="L40">        String message = MESSAGES.get(command.eventType());</span>
+<span class="fc bfc" id="L41" title="All 4 branches covered.">        if (message == null || notificationRepositoryPort.existsByEventId(command.eventId())) {</span>
+<span class="fc" id="L42">            return false;</span>
+        }
+<span class="fc" id="L44">        notificationSenderPort.send(command.applicationNumber(), message);</span>
+<span class="fc" id="L45">        notificationRepositoryPort.save(new NotificationView(command.eventId(), command.loanApplicationId(),</span>
+<span class="fc" id="L46">                command.applicationNumber(), command.eventType(), message, command.occurredOn(), clock.instant()));</span>
+<span class="fc" id="L47">        return true;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

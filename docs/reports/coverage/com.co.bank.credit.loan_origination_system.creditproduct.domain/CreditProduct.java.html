@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CreditProduct.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">loan-origination-system</a> &gt; <a href="index.source.html" class="el_package">com.co.bank.credit.loan_origination_system.creditproduct.domain</a> &gt; <span class="el_source">CreditProduct.java</span></div><h1>CreditProduct.java</h1><pre class="source lang-java linenums">package com.co.bank.credit.loan_origination_system.creditproduct.domain;
+
+import com.co.bank.credit.loan_origination_system.shared.domain.exception.BusinessRuleException;
+import com.co.bank.credit.loan_origination_system.shared.domain.exception.EntityException;
+import com.co.bank.credit.loan_origination_system.shared.domain.kernel.AggregateRoot;
+import com.co.bank.credit.loan_origination_system.shared.domain.model.Money;
+
+import java.util.EnumSet;
+import java.util.Set;
+
+import static com.co.bank.credit.loan_origination_system.shared.domain.utils.Validate.requireLength;
+import static com.co.bank.credit.loan_origination_system.shared.domain.utils.Validate.requireNonBlank;
+import static com.co.bank.credit.loan_origination_system.shared.domain.utils.Validate.requireNonNull;
+
+/**
+ * Producto de crédito: define la tasa, los montos y plazos permitidos,
+ * la tarifa de estudio y los requisitos documentales.
+ */
+public final class CreditProduct extends AggregateRoot&lt;CreditProductId&gt; {
+
+    private final String name;
+    private final CreditProductType type;
+    private InterestRate interestRate;
+    private final Money minAmount;
+    private final Money maxAmount;
+    private final Term minTerm;
+    private final Term maxTerm;
+    private Money studyFee;
+    private final Set&lt;RequirementType&gt; requiredRequirements;
+    private boolean active;
+
+    private CreditProduct(CreditProductId id, String name, CreditProductType type, InterestRate interestRate,
+                          Money minAmount, Money maxAmount, Term minTerm, Term maxTerm, Money studyFee,
+                          Set&lt;RequirementType&gt; requiredRequirements, boolean active) {
+<span class="fc" id="L35">        super(id);</span>
+<span class="fc" id="L36">        this.name = requireLength(requireNonBlank(name, &quot;Product name cannot be null or blank&quot;), 3, 80, &quot;Product name&quot;);</span>
+<span class="fc" id="L37">        this.type = requireNonNull(type, &quot;Product type cannot be null&quot;);</span>
+<span class="fc" id="L38">        this.interestRate = requireNonNull(interestRate, &quot;Interest rate cannot be null&quot;);</span>
+<span class="fc" id="L39">        this.minAmount = requireNonNull(minAmount, &quot;Minimum amount cannot be null&quot;);</span>
+<span class="fc" id="L40">        this.maxAmount = requireNonNull(maxAmount, &quot;Maximum amount cannot be null&quot;);</span>
+<span class="fc" id="L41">        this.minTerm = requireNonNull(minTerm, &quot;Minimum term cannot be null&quot;);</span>
+<span class="fc" id="L42">        this.maxTerm = requireNonNull(maxTerm, &quot;Maximum term cannot be null&quot;);</span>
+<span class="fc" id="L43">        this.studyFee = requireNonNull(studyFee, &quot;Study fee cannot be null&quot;);</span>
+<span class="fc" id="L44">        requireNonNull(requiredRequirements, &quot;Required requirements cannot be null&quot;);</span>
+
+<span class="fc bfc" id="L46" title="All 4 branches covered.">        if (minAmount.isZero() || minAmount.isGreaterThan(maxAmount)) {</span>
+<span class="fc" id="L47">            throw new EntityException(&quot;Minimum amount must be positive and not greater than maximum amount&quot;);</span>
+        }
+<span class="fc bfc" id="L49" title="All 2 branches covered.">        if (minTerm.compareTo(maxTerm) &gt; 0) {</span>
+<span class="fc" id="L50">            throw new EntityException(&quot;Minimum term cannot be greater than maximum term&quot;);</span>
+        }
+<span class="fc bfc" id="L52" title="All 2 branches covered.">        if (requiredRequirements.isEmpty()) {</span>
+<span class="fc" id="L53">            throw new EntityException(&quot;A credit product must require at least one document&quot;);</span>
+        }
+<span class="fc" id="L55">        this.requiredRequirements = EnumSet.copyOf(requiredRequirements);</span>
+<span class="fc" id="L56">        this.active = active;</span>
+<span class="fc" id="L57">    }</span>
+
+    public static CreditProduct create(CreditProductId id, String name, CreditProductType type,
+                                       InterestRate interestRate, Money minAmount, Money maxAmount,
+                                       Term minTerm, Term maxTerm, Money studyFee,
+                                       Set&lt;RequirementType&gt; requiredRequirements) {
+<span class="fc" id="L63">        return new CreditProduct(id, name, type, interestRate, minAmount, maxAmount, minTerm, maxTerm,</span>
+                studyFee, requiredRequirements, true);
+    }
+
+    public static CreditProduct reconstitute(CreditProductId id, String name, CreditProductType type,
+                                             InterestRate interestRate, Money minAmount, Money maxAmount,
+                                             Term minTerm, Term maxTerm, Money studyFee,
+                                             Set&lt;RequirementType&gt; requiredRequirements, boolean active) {
+<span class="fc" id="L71">        return new CreditProduct(id, name, type, interestRate, minAmount, maxAmount, minTerm, maxTerm,</span>
+                studyFee, requiredRequirements, active);
+    }
+
+    /**
+     * RN-01: el monto y el plazo deben estar dentro de los límites del producto.
+     */
+    public void validateConditions(Money amount, Term term) {
+<span class="fc" id="L79">        requireNonNull(amount, &quot;Requested amount cannot be null&quot;);</span>
+<span class="fc" id="L80">        requireNonNull(term, &quot;Requested term cannot be null&quot;);</span>
+<span class="fc bfc" id="L81" title="All 2 branches covered.">        if (!amount.isBetween(minAmount, maxAmount)) {</span>
+<span class="fc" id="L82">            throw new BusinessRuleException(&quot;RN-01&quot;,</span>
+                    &quot;Amount &quot; + amount + &quot; is outside the product range &quot; + minAmount + &quot; - &quot; + maxAmount);
+        }
+<span class="fc bfc" id="L85" title="All 2 branches covered.">        if (!term.isBetween(minTerm, maxTerm)) {</span>
+<span class="fc" id="L86">            throw new BusinessRuleException(&quot;RN-01&quot;,</span>
+                    &quot;Term &quot; + term + &quot; is outside the product range &quot; + minTerm + &quot; - &quot; + maxTerm);
+        }
+<span class="fc" id="L89">    }</span>
+
+    public void ensureActive() {
+<span class="fc bfc" id="L92" title="All 2 branches covered.">        if (!active) {</span>
+<span class="fc" id="L93">            throw new BusinessRuleException(&quot;PRODUCT_INACTIVE&quot;, &quot;Credit product &quot; + name + &quot; is not active&quot;);</span>
+        }
+<span class="fc" id="L95">    }</span>
+
+    public void changeInterestRate(InterestRate newRate) {
+<span class="fc" id="L98">        this.interestRate = requireNonNull(newRate, &quot;Interest rate cannot be null&quot;);</span>
+<span class="fc" id="L99">    }</span>
+
+    public void changeStudyFee(Money newFee) {
+<span class="fc" id="L102">        this.studyFee = requireNonNull(newFee, &quot;Study fee cannot be null&quot;);</span>
+<span class="fc" id="L103">    }</span>
+
+    public void activate() {
+<span class="fc" id="L106">        this.active = true;</span>
+<span class="fc" id="L107">    }</span>
+
+    public void deactivate() {
+<span class="fc" id="L110">        this.active = false;</span>
+<span class="fc" id="L111">    }</span>
+
+<span class="fc" id="L113">    public String getName() { return name; }</span>
+<span class="fc" id="L114">    public CreditProductType getType() { return type; }</span>
+<span class="fc" id="L115">    public InterestRate getInterestRate() { return interestRate; }</span>
+<span class="fc" id="L116">    public Money getMinAmount() { return minAmount; }</span>
+<span class="fc" id="L117">    public Money getMaxAmount() { return maxAmount; }</span>
+<span class="fc" id="L118">    public Term getMinTerm() { return minTerm; }</span>
+<span class="fc" id="L119">    public Term getMaxTerm() { return maxTerm; }</span>
+<span class="fc" id="L120">    public Money getStudyFee() { return studyFee; }</span>
+<span class="fc" id="L121">    public Set&lt;RequirementType&gt; getRequiredRequirements() { return Set.copyOf(requiredRequirements); }</span>
+<span class="fc" id="L122">    public boolean isActive() { return active; }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

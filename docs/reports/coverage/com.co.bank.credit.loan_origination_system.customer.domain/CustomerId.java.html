@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CustomerId.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">loan-origination-system</a> &gt; <a href="index.source.html" class="el_package">com.co.bank.credit.loan_origination_system.customer.domain</a> &gt; <span class="el_source">CustomerId.java</span></div><h1>CustomerId.java</h1><pre class="source lang-java linenums">package com.co.bank.credit.loan_origination_system.customer.domain;
+
+import com.co.bank.credit.loan_origination_system.shared.domain.exception.ValueObjectException;
+
+import java.util.Objects;
+import java.util.UUID;
+
+/**
+ * Identificador de un cliente.
+ */
+public final class CustomerId {
+
+<span class="fc" id="L13">    private static final UUID EMPTY = new UUID(0L, 0L);</span>
+
+    private final UUID value;
+
+<span class="fc" id="L17">    private CustomerId(UUID value) {</span>
+<span class="fc" id="L18">        this.value = value;</span>
+<span class="fc" id="L19">    }</span>
+
+    public static CustomerId of(UUID value) {
+<span class="pc bpc" id="L22" title="1 of 2 branches missed.">        if (value == null) {</span>
+<span class="nc" id="L23">            throw new ValueObjectException(&quot;CustomerId cannot be null&quot;);</span>
+        }
+<span class="pc bpc" id="L25" title="1 of 2 branches missed.">        if (EMPTY.equals(value)) {</span>
+<span class="nc" id="L26">            throw new ValueObjectException(&quot;CustomerId cannot be an empty UUID&quot;);</span>
+        }
+<span class="fc" id="L28">        return new CustomerId(value);</span>
+    }
+
+    public static CustomerId of(String value) {
+<span class="nc bnc" id="L32" title="All 4 branches missed.">        if (value == null || value.isBlank()) {</span>
+<span class="nc" id="L33">            throw new ValueObjectException(&quot;CustomerId cannot be null or blank&quot;);</span>
+        }
+        try {
+<span class="nc" id="L36">            return of(UUID.fromString(value.trim()));</span>
+<span class="nc" id="L37">        } catch (IllegalArgumentException e) {</span>
+<span class="nc" id="L38">            throw new ValueObjectException(&quot;Invalid CustomerId: &quot; + value);</span>
+        }
+    }
+
+    public static CustomerId generate() {
+<span class="fc" id="L43">        return new CustomerId(UUID.randomUUID());</span>
+    }
+
+    public UUID getValue() {
+<span class="fc" id="L47">        return value;</span>
+    }
+
+    @Override
+    public boolean equals(Object o) {
+<span class="pc bpc" id="L52" title="1 of 2 branches missed.">        if (!(o instanceof CustomerId that)) return false;</span>
+<span class="fc" id="L53">        return Objects.equals(value, that.value);</span>
+    }
+
+    @Override
+    public int hashCode() {
+<span class="fc" id="L58">        return Objects.hashCode(value);</span>
+    }
+
+    @Override
+    public String toString() {
+<span class="fc" id="L63">        return value.toString();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

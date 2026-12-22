@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>LoanApplicationActionService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">loan-origination-system</a> &gt; <a href="index.source.html" class="el_package">com.co.bank.credit.loan_origination_system.loanapplication.application.service</a> &gt; <span class="el_source">LoanApplicationActionService.java</span></div><h1>LoanApplicationActionService.java</h1><pre class="source lang-java linenums">package com.co.bank.credit.loan_origination_system.loanapplication.application.service;
+
+import com.co.bank.credit.loan_origination_system.loanapplication.application.exception.LoanApplicationNotFoundException;
+import com.co.bank.credit.loan_origination_system.loanapplication.application.port.out.LoanApplicationCommandPort;
+import com.co.bank.credit.loan_origination_system.loanapplication.domain.LoanApplication;
+import com.co.bank.credit.loan_origination_system.loanapplication.domain.LoanApplicationId;
+import com.co.bank.credit.loan_origination_system.shared.application.port.out.PublishDomainEventsPort;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Objects;
+import java.util.UUID;
+
+/**
+ * Base de los casos de uso que modifican una solicitud existente. Todos siguen el mismo flujo:
+ * cargar el agregado, ejecutar la acción del dominio, guardar y publicar los eventos.
+ */
+abstract class LoanApplicationActionService {
+
+    private final LoanApplicationCommandPort loanApplicationCommandPort;
+    private final PublishDomainEventsPort publishDomainEventsPort;
+    private final Clock clock;
+
+    protected LoanApplicationActionService(LoanApplicationCommandPort loanApplicationCommandPort,
+<span class="fc" id="L25">                                           PublishDomainEventsPort publishDomainEventsPort, Clock clock) {</span>
+<span class="fc" id="L26">        this.loanApplicationCommandPort = Objects.requireNonNull(loanApplicationCommandPort,</span>
+                &quot;loanApplicationCommandPort cannot be null&quot;);
+<span class="fc" id="L28">        this.publishDomainEventsPort = Objects.requireNonNull(publishDomainEventsPort,</span>
+                &quot;publishDomainEventsPort cannot be null&quot;);
+<span class="fc" id="L30">        this.clock = Objects.requireNonNull(clock, &quot;clock cannot be null&quot;);</span>
+<span class="fc" id="L31">    }</span>
+
+    protected LoanApplication load(UUID loanApplicationId) {
+<span class="fc" id="L34">        LoanApplicationId id = LoanApplicationId.of(loanApplicationId);</span>
+<span class="fc" id="L35">        return loanApplicationCommandPort.findById(id)</span>
+<span class="fc" id="L36">                .orElseThrow(() -&gt; new LoanApplicationNotFoundException(id));</span>
+    }
+
+    protected void saveAndPublish(LoanApplication application) {
+<span class="fc" id="L40">        loanApplicationCommandPort.save(application);</span>
+<span class="fc" id="L41">        publishDomainEventsPort.publishAll(application.pullDomainEvents());</span>
+<span class="fc" id="L42">    }</span>
+
+    protected Instant now() {
+<span class="fc" id="L45">        return clock.instant();</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

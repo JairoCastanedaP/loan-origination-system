@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>FindPaymentPlanService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">loan-origination-system</a> &gt; <a href="index.source.html" class="el_package">com.co.bank.credit.loan_origination_system.loanapplication.application.service</a> &gt; <span class="el_source">FindPaymentPlanService.java</span></div><h1>FindPaymentPlanService.java</h1><pre class="source lang-java linenums">package com.co.bank.credit.loan_origination_system.loanapplication.application.service;
+
+import com.co.bank.credit.loan_origination_system.loanapplication.application.exception.LoanApplicationNotFoundException;
+import com.co.bank.credit.loan_origination_system.loanapplication.application.exception.PaymentPlanNotFoundException;
+import com.co.bank.credit.loan_origination_system.loanapplication.application.port.in.FindPaymentPlanUseCase;
+import com.co.bank.credit.loan_origination_system.loanapplication.application.port.in.model.LoanApplicationView;
+import com.co.bank.credit.loan_origination_system.loanapplication.application.port.in.model.PaymentPlanView;
+import com.co.bank.credit.loan_origination_system.loanapplication.application.port.in.query.FindPaymentPlanQuery;
+import com.co.bank.credit.loan_origination_system.loanapplication.application.port.out.LoanApplicationQueryPort;
+import com.co.bank.credit.loan_origination_system.loanapplication.domain.LoanApplicationId;
+
+import java.util.Objects;
+import java.util.Optional;
+
+public class FindPaymentPlanService implements FindPaymentPlanUseCase {
+
+    private final LoanApplicationQueryPort loanApplicationQueryPort;
+
+<span class="fc" id="L19">    public FindPaymentPlanService(LoanApplicationQueryPort loanApplicationQueryPort) {</span>
+<span class="fc" id="L20">        this.loanApplicationQueryPort = Objects.requireNonNull(loanApplicationQueryPort,</span>
+                &quot;loanApplicationQueryPort cannot be null&quot;);
+<span class="fc" id="L22">    }</span>
+
+    @Override
+    public PaymentPlanView findPaymentPlan(FindPaymentPlanQuery query) {
+<span class="fc" id="L26">        Objects.requireNonNull(query, &quot;query cannot be null&quot;);</span>
+<span class="fc" id="L27">        LoanApplicationId id = LoanApplicationId.of(query.loanApplicationId());</span>
+<span class="fc" id="L28">        LoanApplicationView view = loanApplicationQueryPort.findViewById(id)</span>
+<span class="fc" id="L29">                .orElseThrow(() -&gt; new LoanApplicationNotFoundException(id));</span>
+<span class="fc" id="L30">        return Optional.ofNullable(view.paymentPlan())</span>
+<span class="fc" id="L31">                .orElseThrow(() -&gt; new PaymentPlanNotFoundException(id));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

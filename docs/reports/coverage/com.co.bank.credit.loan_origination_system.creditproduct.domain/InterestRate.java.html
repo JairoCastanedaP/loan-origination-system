@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>InterestRate.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">loan-origination-system</a> &gt; <a href="index.source.html" class="el_package">com.co.bank.credit.loan_origination_system.creditproduct.domain</a> &gt; <span class="el_source">InterestRate.java</span></div><h1>InterestRate.java</h1><pre class="source lang-java linenums">package com.co.bank.credit.loan_origination_system.creditproduct.domain;
+
+import com.co.bank.credit.loan_origination_system.shared.domain.exception.ValueObjectException;
+
+import java.math.BigDecimal;
+import java.math.MathContext;
+import java.math.RoundingMode;
+
+import static com.co.bank.credit.loan_origination_system.shared.domain.utils.Validate.requirePositive;
+
+/**
+ * Tasa de interés efectiva anual (E.A.), expresada en porcentaje: 24.5 significa 24,5% E.A.
+ * La tasa mensual equivalente se obtiene con (1 + EA)^(1/12) - 1.
+ */
+public final class InterestRate {
+
+<span class="fc" id="L17">    private static final BigDecimal ONE_HUNDRED = BigDecimal.valueOf(100);</span>
+<span class="fc" id="L18">    private static final BigDecimal MAX_ANNUAL_PERCENTAGE = ONE_HUNDRED;</span>
+    private static final int RATE_SCALE = 10;
+
+    private final BigDecimal annualPercentage;
+
+<span class="fc" id="L23">    private InterestRate(BigDecimal annualPercentage) {</span>
+<span class="fc" id="L24">        this.annualPercentage = annualPercentage;</span>
+<span class="fc" id="L25">    }</span>
+
+    public static InterestRate ofAnnualPercentage(BigDecimal annualPercentage) {
+<span class="fc" id="L28">        requirePositive(annualPercentage, &quot;Annual interest rate&quot;);</span>
+<span class="fc bfc" id="L29" title="All 2 branches covered.">        if (annualPercentage.compareTo(MAX_ANNUAL_PERCENTAGE) &gt; 0) {</span>
+<span class="fc" id="L30">            throw new ValueObjectException(&quot;Annual interest rate cannot exceed &quot; + MAX_ANNUAL_PERCENTAGE + &quot;%&quot;);</span>
+        }
+<span class="fc" id="L32">        return new InterestRate(annualPercentage.setScale(4, RoundingMode.HALF_EVEN));</span>
+    }
+
+    public static InterestRate ofAnnualPercentage(String annualPercentage) {
+        try {
+<span class="fc" id="L37">            return ofAnnualPercentage(new BigDecimal(annualPercentage.trim()));</span>
+<span class="fc" id="L38">        } catch (NumberFormatException | NullPointerException e) {</span>
+<span class="fc" id="L39">            throw new ValueObjectException(&quot;Invalid annual interest rate: &quot; + annualPercentage);</span>
+        }
+    }
+
+    public BigDecimal getAnnualPercentage() {
+<span class="fc" id="L44">        return annualPercentage;</span>
+    }
+
+    /**
+     * Tasa efectiva anual como fracción (24.5% -&gt; 0.245).
+     */
+    public BigDecimal annualFraction() {
+<span class="fc" id="L51">        return annualPercentage.divide(ONE_HUNDRED, RATE_SCALE, RoundingMode.HALF_EVEN);</span>
+    }
+
+    /**
+     * Tasa mensual equivalente como fracción, con 16 dígitos significativos.
+     * BigDecimal no tiene potencias fraccionarias, por eso la raíz doceava se calcula en double.
+     * No se redondea a menos dígitos: con 10 decimales la cuota ya puede desviarse un centavo.
+     */
+    public BigDecimal monthlyFraction() {
+<span class="fc" id="L60">        double monthly = Math.pow(1 + annualFraction().doubleValue(), 1.0 / 12) - 1;</span>
+<span class="fc" id="L61">        return new BigDecimal(monthly, MathContext.DECIMAL64);</span>
+    }
+
+    @Override
+    public boolean equals(Object o) {
+<span class="pc bpc" id="L66" title="1 of 2 branches missed.">        if (!(o instanceof InterestRate that)) return false;</span>
+<span class="fc" id="L67">        return annualPercentage.equals(that.annualPercentage);</span>
+    }
+
+    @Override
+    public int hashCode() {
+<span class="nc" id="L72">        return annualPercentage.hashCode();</span>
+    }
+
+    @Override
+    public String toString() {
+<span class="fc" id="L77">        return annualPercentage.stripTrailingZeros().toPlainString() + &quot;% E.A.&quot;;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

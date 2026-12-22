@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Observation.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">loan-origination-system</a> &gt; <a href="index.source.html" class="el_package">com.co.bank.credit.loan_origination_system.loanapplication.domain</a> &gt; <span class="el_source">Observation.java</span></div><h1>Observation.java</h1><pre class="source lang-java linenums">package com.co.bank.credit.loan_origination_system.loanapplication.domain;
+
+import com.co.bank.credit.loan_origination_system.shared.domain.exception.BusinessRuleException;
+
+import java.time.Instant;
+import java.util.Objects;
+import java.util.UUID;
+
+import static com.co.bank.credit.loan_origination_system.shared.domain.utils.Validate.requireLength;
+import static com.co.bank.credit.loan_origination_system.shared.domain.utils.Validate.requireNonBlank;
+import static com.co.bank.credit.loan_origination_system.shared.domain.utils.Validate.requireNonNull;
+
+/**
+ * Observación del analista sobre una solicitud. Vive dentro del agregado
+ * {@link LoanApplication}: solo se crea y se resuelve a través de él.
+ */
+public final class Observation {
+
+    private final UUID id;
+    private final String description;
+    private final Instant createdAt;
+    private final Instant dueAt;
+    private Instant resolvedAt;
+
+<span class="fc" id="L25">    private Observation(UUID id, String description, Instant createdAt, Instant dueAt, Instant resolvedAt) {</span>
+<span class="fc" id="L26">        this.id = requireNonNull(id, &quot;Observation id cannot be null&quot;);</span>
+<span class="fc" id="L27">        this.description = requireLength(</span>
+<span class="fc" id="L28">                requireNonBlank(description, &quot;Observation description cannot be null or blank&quot;),</span>
+                5, 500, &quot;Observation description&quot;);
+<span class="fc" id="L30">        this.createdAt = requireNonNull(createdAt, &quot;Observation date cannot be null&quot;);</span>
+<span class="fc" id="L31">        this.dueAt = requireNonNull(dueAt, &quot;Observation due date cannot be null&quot;);</span>
+<span class="pc bpc" id="L32" title="1 of 2 branches missed.">        if (!dueAt.isAfter(createdAt)) {</span>
+<span class="nc" id="L33">            throw new BusinessRuleException(&quot;RN-08&quot;, &quot;Observation due date must be after its creation date&quot;);</span>
+        }
+<span class="fc" id="L35">        this.resolvedAt = resolvedAt;</span>
+<span class="fc" id="L36">    }</span>
+
+    static Observation create(String description, Instant createdAt, Instant dueAt) {
+<span class="fc" id="L39">        return new Observation(UUID.randomUUID(), description, createdAt, dueAt, null);</span>
+    }
+
+    public static Observation reconstitute(UUID id, String description, Instant createdAt, Instant dueAt,
+                                           Instant resolvedAt) {
+<span class="nc" id="L44">        return new Observation(id, description, createdAt, dueAt, resolvedAt);</span>
+    }
+
+    void resolve(Instant now) {
+<span class="fc" id="L48">        this.resolvedAt = requireNonNull(now, &quot;Resolution date cannot be null&quot;);</span>
+<span class="fc" id="L49">    }</span>
+
+    public boolean isPending() {
+<span class="fc bfc" id="L52" title="All 2 branches covered.">        return resolvedAt == null;</span>
+    }
+
+    public boolean isOverdue(Instant now) {
+<span class="pc bpc" id="L56" title="1 of 4 branches missed.">        return isPending() &amp;&amp; now.isAfter(dueAt);</span>
+    }
+
+<span class="fc" id="L59">    public UUID getId() { return id; }</span>
+<span class="fc" id="L60">    public String getDescription() { return description; }</span>
+<span class="fc" id="L61">    public Instant getCreatedAt() { return createdAt; }</span>
+<span class="fc" id="L62">    public Instant getDueAt() { return dueAt; }</span>
+<span class="fc" id="L63">    public Instant getResolvedAt() { return resolvedAt; }</span>
+
+    @Override
+    public boolean equals(Object o) {
+<span class="nc bnc" id="L67" title="All 2 branches missed.">        if (!(o instanceof Observation that)) return false;</span>
+<span class="nc" id="L68">        return id.equals(that.id);</span>
+    }
+
+    @Override
+    public int hashCode() {
+<span class="nc" id="L73">        return Objects.hashCode(id);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

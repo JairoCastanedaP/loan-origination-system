@@ -1,0 +1,402 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>LoanApplication.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">loan-origination-system</a> &gt; <a href="index.source.html" class="el_package">com.co.bank.credit.loan_origination_system.loanapplication.domain</a> &gt; <span class="el_source">LoanApplication.java</span></div><h1>LoanApplication.java</h1><pre class="source lang-java linenums">package com.co.bank.credit.loan_origination_system.loanapplication.domain;
+
+import com.co.bank.credit.loan_origination_system.creditproduct.domain.CreditProduct;
+import com.co.bank.credit.loan_origination_system.creditproduct.domain.CreditProductId;
+import com.co.bank.credit.loan_origination_system.creditproduct.domain.InterestRate;
+import com.co.bank.credit.loan_origination_system.creditproduct.domain.RequirementType;
+import com.co.bank.credit.loan_origination_system.creditproduct.domain.Term;
+import com.co.bank.credit.loan_origination_system.customer.domain.CustomerId;
+import com.co.bank.credit.loan_origination_system.shared.domain.exception.BusinessRuleException;
+import com.co.bank.credit.loan_origination_system.shared.domain.kernel.AggregateRoot;
+import com.co.bank.credit.loan_origination_system.loanapplication.domain.amortization.AmortizationCalculator;
+import com.co.bank.credit.loan_origination_system.loanapplication.domain.amortization.PaymentPlan;
+import com.co.bank.credit.loan_origination_system.loanapplication.domain.event.LoanApplicationApproved;
+import com.co.bank.credit.loan_origination_system.loanapplication.domain.event.LoanApplicationDisbursed;
+import com.co.bank.credit.loan_origination_system.loanapplication.domain.event.LoanApplicationExpired;
+import com.co.bank.credit.loan_origination_system.loanapplication.domain.event.LoanApplicationObserved;
+import com.co.bank.credit.loan_origination_system.loanapplication.domain.event.LoanApplicationRejected;
+import com.co.bank.credit.loan_origination_system.loanapplication.domain.event.LoanApplicationRemediated;
+import com.co.bank.credit.loan_origination_system.loanapplication.domain.event.LoanApplicationStatusChanged;
+import com.co.bank.credit.loan_origination_system.loanapplication.domain.event.LoanApplicationSubmitted;
+import com.co.bank.credit.loan_origination_system.shared.domain.model.Money;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.EnumMap;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
+import static com.co.bank.credit.loan_origination_system.shared.domain.utils.Validate.requireNonBlank;
+import static com.co.bank.credit.loan_origination_system.shared.domain.utils.Validate.requireNonNull;
+
+/**
+ * Solicitud de crédito: raíz del agregado principal.
+ * &lt;p&gt;
+ * Al crearse toma una copia de las condiciones del producto (tasa, tarifa de estudio y requisitos),
+ * para que un cambio posterior del producto no altere una solicitud en curso.
+ * Todas las fechas se reciben como parámetro ({@code now}) para que el dominio no dependa del reloj.
+ */
+public final class LoanApplication extends AggregateRoot&lt;LoanApplicationId&gt; {
+
+    private final ApplicationNumber number;
+    private final CustomerId customerId;
+    private final CreditProductId productId;
+    private final Money requestedAmount;
+    private final Term term;
+    private final InterestRate interestRate;
+    private final Money studyFee;
+    private final Set&lt;RequirementType&gt; requiredRequirements;
+    private LoanApplicationStatus status;
+    private final Map&lt;RequirementType, SubmittedRequirement&gt; requirements;
+    private final List&lt;Observation&gt; observations;
+    private StudyFeePayment studyFeePayment;
+    private RiskAssessment riskAssessment;
+    private Decision decision;
+    private PaymentPlan paymentPlan;
+    private Disbursement disbursement;
+    private String cancellationReason;
+    private final Instant createdAt;
+    private Instant updatedAt;
+
+    private LoanApplication(LoanApplicationId id, ApplicationNumber number, CustomerId customerId,
+                            CreditProductId productId, Money requestedAmount, Term term,
+                            InterestRate interestRate, Money studyFee, Set&lt;RequirementType&gt; requiredRequirements,
+                            LoanApplicationStatus status, Collection&lt;SubmittedRequirement&gt; requirements,
+                            List&lt;Observation&gt; observations, StudyFeePayment studyFeePayment,
+                            RiskAssessment riskAssessment, Decision decision, PaymentPlan paymentPlan,
+                            Disbursement disbursement, String cancellationReason,
+                            Instant createdAt, Instant updatedAt) {
+<span class="fc" id="L76">        super(id);</span>
+<span class="fc" id="L77">        this.number = requireNonNull(number, &quot;Application number cannot be null&quot;);</span>
+<span class="fc" id="L78">        this.customerId = requireNonNull(customerId, &quot;Customer id cannot be null&quot;);</span>
+<span class="fc" id="L79">        this.productId = requireNonNull(productId, &quot;Product id cannot be null&quot;);</span>
+<span class="fc" id="L80">        this.requestedAmount = requireNonNull(requestedAmount, &quot;Requested amount cannot be null&quot;);</span>
+<span class="fc" id="L81">        this.term = requireNonNull(term, &quot;Term cannot be null&quot;);</span>
+<span class="fc" id="L82">        this.interestRate = requireNonNull(interestRate, &quot;Interest rate cannot be null&quot;);</span>
+<span class="fc" id="L83">        this.studyFee = requireNonNull(studyFee, &quot;Study fee cannot be null&quot;);</span>
+<span class="fc" id="L84">        this.requiredRequirements = Set.copyOf(requireNonNull(requiredRequirements, &quot;Required requirements cannot be null&quot;));</span>
+<span class="fc" id="L85">        this.status = requireNonNull(status, &quot;Status cannot be null&quot;);</span>
+<span class="fc" id="L86">        this.requirements = new EnumMap&lt;&gt;(RequirementType.class);</span>
+<span class="pc" id="L87">        requireNonNull(requirements, &quot;Requirements cannot be null&quot;).forEach(r -&gt; this.requirements.put(r.type(), r));</span>
+<span class="fc" id="L88">        this.observations = new ArrayList&lt;&gt;(requireNonNull(observations, &quot;Observations cannot be null&quot;));</span>
+<span class="fc" id="L89">        this.studyFeePayment = studyFeePayment;</span>
+<span class="fc" id="L90">        this.riskAssessment = riskAssessment;</span>
+<span class="fc" id="L91">        this.decision = decision;</span>
+<span class="fc" id="L92">        this.paymentPlan = paymentPlan;</span>
+<span class="fc" id="L93">        this.disbursement = disbursement;</span>
+<span class="fc" id="L94">        this.cancellationReason = cancellationReason;</span>
+<span class="fc" id="L95">        this.createdAt = requireNonNull(createdAt, &quot;Creation date cannot be null&quot;);</span>
+<span class="fc" id="L96">        this.updatedAt = requireNonNull(updatedAt, &quot;Update date cannot be null&quot;);</span>
+<span class="fc" id="L97">    }</span>
+
+    /**
+     * Crea una solicitud en borrador. El producto debe estar activo y el monto y el plazo
+     * deben estar dentro de sus límites (RN-01).
+     * La regla RN-12 (una sola solicitud abierta por cliente y producto) necesita consultar
+     * otras solicitudes, por eso la valida el caso de uso antes de llamar a este método.
+     */
+    public static LoanApplication create(LoanApplicationId id, ApplicationNumber number, CustomerId customerId,
+                                         CreditProduct product, Money requestedAmount, Term term, Instant now) {
+<span class="fc" id="L107">        requireNonNull(product, &quot;Credit product cannot be null&quot;);</span>
+<span class="fc" id="L108">        requireNonNull(now, &quot;Creation date cannot be null&quot;);</span>
+<span class="fc" id="L109">        product.ensureActive();</span>
+<span class="fc" id="L110">        product.validateConditions(requestedAmount, term);</span>
+<span class="fc" id="L111">        return new LoanApplication(id, number, customerId, product.getId(), requestedAmount, term,</span>
+<span class="fc" id="L112">                product.getInterestRate(), product.getStudyFee(), product.getRequiredRequirements(),</span>
+<span class="fc" id="L113">                LoanApplicationStatus.DRAFT, List.of(), List.of(), null, null, null, null, null, null,</span>
+                now, now);
+    }
+
+    public static LoanApplication reconstitute(LoanApplicationId id, ApplicationNumber number, CustomerId customerId,
+                                               CreditProductId productId, Money requestedAmount, Term term,
+                                               InterestRate interestRate, Money studyFee,
+                                               Set&lt;RequirementType&gt; requiredRequirements,
+                                               LoanApplicationStatus status,
+                                               Collection&lt;SubmittedRequirement&gt; requirements,
+                                               List&lt;Observation&gt; observations, StudyFeePayment studyFeePayment,
+                                               RiskAssessment riskAssessment, Decision decision,
+                                               PaymentPlan paymentPlan, Disbursement disbursement,
+                                               String cancellationReason, Instant createdAt, Instant updatedAt) {
+<span class="nc" id="L127">        return new LoanApplication(id, number, customerId, productId, requestedAmount, term, interestRate,</span>
+                studyFee, requiredRequirements, status, requirements, observations, studyFeePayment,
+                riskAssessment, decision, paymentPlan, disbursement, cancellationReason, createdAt, updatedAt);
+    }
+
+    // ------------------------------------------------------------------ requisitos y radicación
+
+    /**
+     * Carga o reemplaza el documento de un requisito. Solo en borrador o mientras se subsana.
+     */
+    public void attachRequirement(RequirementType type, String documentReference, Instant now) {
+<span class="fc" id="L138">        requireNonNull(type, &quot;Requirement type cannot be null&quot;);</span>
+<span class="fc bfc" id="L139" title="All 4 branches covered.">        if (status != LoanApplicationStatus.DRAFT &amp;&amp; status != LoanApplicationStatus.OBSERVED) {</span>
+<span class="fc" id="L140">            throw new BusinessRuleException(&quot;REQUIREMENTS_LOCKED&quot;,</span>
+                    &quot;Requirements can only be changed in DRAFT or OBSERVED status, current: &quot; + status);
+        }
+<span class="fc bfc" id="L143" title="All 2 branches covered.">        if (!requiredRequirements.contains(type)) {</span>
+<span class="fc" id="L144">            throw new BusinessRuleException(&quot;RN-02&quot;, &quot;Requirement &quot; + type + &quot; is not required by the product&quot;);</span>
+        }
+<span class="fc" id="L146">        requirements.put(type, new SubmittedRequirement(type, documentReference, now));</span>
+<span class="fc" id="L147">        touch(now);</span>
+<span class="fc" id="L148">    }</span>
+
+    public Set&lt;RequirementType&gt; missingRequirements() {
+<span class="fc" id="L151">        Set&lt;RequirementType&gt; missing = EnumSet.noneOf(RequirementType.class);</span>
+<span class="fc" id="L152">        missing.addAll(requiredRequirements);</span>
+<span class="fc" id="L153">        missing.removeAll(requirements.keySet());</span>
+<span class="fc" id="L154">        return missing;</span>
+    }
+
+    /**
+     * RN-02: solo se radica con todos los requisitos obligatorios cargados.
+     */
+    public void submit(Instant now) {
+<span class="fc" id="L161">        Set&lt;RequirementType&gt; missing = missingRequirements();</span>
+<span class="fc bfc" id="L162" title="All 2 branches covered.">        if (!missing.isEmpty()) {</span>
+<span class="fc" id="L163">            throw new BusinessRuleException(&quot;RN-02&quot;, &quot;Missing required documents: &quot; + missing);</span>
+        }
+<span class="fc" id="L165">        changeStatus(LoanApplicationStatus.SUBMITTED, now);</span>
+<span class="fc" id="L166">        addEvent(new LoanApplicationSubmitted(UUID.randomUUID(), now, idValue(), number.getValue(),</span>
+<span class="fc" id="L167">                customerId.getValue()));</span>
+<span class="fc" id="L168">    }</span>
+
+    /**
+     * RN-03: con el pago de la tarifa de estudio confirmado, la solicitud pasa a estudio.
+     */
+    public void registerStudyFeePayment(Money amount, String paymentReference, Instant now) {
+<span class="fc" id="L174">        requireNonNull(amount, &quot;Payment amount cannot be null&quot;);</span>
+<span class="fc bfc" id="L175" title="All 2 branches covered.">        if (!amount.equals(studyFee)) {</span>
+<span class="fc" id="L176">            throw new BusinessRuleException(&quot;RN-03&quot;,</span>
+                    &quot;Payment amount &quot; + amount + &quot; does not match the study fee &quot; + studyFee);
+        }
+<span class="fc" id="L179">        StudyFeePayment payment = new StudyFeePayment(amount, paymentReference, now);</span>
+<span class="fc" id="L180">        changeStatus(LoanApplicationStatus.UNDER_REVIEW, now);</span>
+<span class="fc" id="L181">        this.studyFeePayment = payment;</span>
+<span class="fc" id="L182">    }</span>
+
+    // ------------------------------------------------------------------ evaluación
+
+    /**
+     * Calcula la cuota (RN-04) y emite la recomendación automática (RN-05, RN-06).
+     * Se puede repetir mientras la solicitud esté en estudio.
+     */
+    public RiskAssessment assessRisk(CreditScore score, Money monthlyIncome, CreditPolicy policy, Instant now) {
+<span class="fc" id="L191">        requireNonNull(policy, &quot;Credit policy cannot be null&quot;);</span>
+<span class="fc" id="L192">        requireStatus(LoanApplicationStatus.UNDER_REVIEW, &quot;assess risk&quot;);</span>
+<span class="fc" id="L193">        Money installment = AmortizationCalculator.monthlyInstallment(requestedAmount, interestRate, term);</span>
+<span class="fc" id="L194">        this.riskAssessment = policy.assess(score, installment, monthlyIncome, now);</span>
+<span class="fc" id="L195">        touch(now);</span>
+<span class="fc" id="L196">        return riskAssessment;</span>
+    }
+
+    // ------------------------------------------------------------------ observaciones y subsanación
+
+    /**
+     * Registra una observación del analista. El cliente tiene el plazo de RN-08 para subsanar.
+     */
+    public void observe(String description, CreditPolicy policy, Instant now) {
+<span class="fc" id="L205">        requireNonNull(policy, &quot;Credit policy cannot be null&quot;);</span>
+<span class="fc" id="L206">        requireNonNull(now, &quot;Observation date cannot be null&quot;);</span>
+<span class="fc" id="L207">        Observation observation = Observation.create(description, now, policy.remediationDeadline(now));</span>
+<span class="fc" id="L208">        changeStatus(LoanApplicationStatus.OBSERVED, now);</span>
+<span class="fc" id="L209">        observations.add(observation);</span>
+<span class="fc" id="L210">        addEvent(new LoanApplicationObserved(UUID.randomUUID(), now, idValue(), number.getValue(),</span>
+<span class="fc" id="L211">                observation.getDescription(), observation.getDueAt()));</span>
+<span class="fc" id="L212">    }</span>
+
+    /**
+     * El cliente subsana dentro del plazo (RN-08); las observaciones pendientes quedan resueltas.
+     */
+    public void remediate(Instant now) {
+<span class="fc" id="L218">        requireStatus(LoanApplicationStatus.OBSERVED, &quot;remediate&quot;);</span>
+<span class="fc bfc" id="L219" title="All 2 branches covered.">        if (isRemediationOverdue(now)) {</span>
+<span class="fc" id="L220">            throw new BusinessRuleException(&quot;RN-08&quot;, &quot;The remediation deadline has passed&quot;);</span>
+        }
+<span class="fc" id="L222">        changeStatus(LoanApplicationStatus.REMEDIATED, now);</span>
+<span class="fc" id="L223">        pendingObservations().forEach(o -&gt; o.resolve(now));</span>
+<span class="fc" id="L224">        addEvent(new LoanApplicationRemediated(UUID.randomUUID(), now, idValue(), number.getValue()));</span>
+<span class="fc" id="L225">    }</span>
+
+    /**
+     * El analista retoma el estudio. La evaluación anterior se descarta porque los documentos cambiaron.
+     */
+    public void resumeReview(Instant now) {
+<span class="fc" id="L231">        changeStatus(LoanApplicationStatus.UNDER_REVIEW, now);</span>
+<span class="fc" id="L232">        this.riskAssessment = null;</span>
+<span class="fc" id="L233">    }</span>
+
+    /**
+     * RN-08: vence la solicitud si alguna observación superó su fecha límite sin subsanar.
+     */
+    public void expire(Instant now) {
+<span class="fc" id="L239">        requireStatus(LoanApplicationStatus.OBSERVED, &quot;expire&quot;);</span>
+<span class="fc bfc" id="L240" title="All 2 branches covered.">        if (!isRemediationOverdue(now)) {</span>
+<span class="fc" id="L241">            throw new BusinessRuleException(&quot;RN-08&quot;, &quot;The remediation deadline has not passed yet&quot;);</span>
+        }
+<span class="fc" id="L243">        changeStatus(LoanApplicationStatus.EXPIRED, now);</span>
+<span class="fc" id="L244">        addEvent(new LoanApplicationExpired(UUID.randomUUID(), now, idValue(), number.getValue()));</span>
+<span class="fc" id="L245">    }</span>
+
+    public boolean isRemediationOverdue(Instant now) {
+<span class="fc" id="L248">        requireNonNull(now, &quot;Date cannot be null&quot;);</span>
+<span class="fc" id="L249">        return observations.stream().anyMatch(o -&gt; o.isOverdue(now));</span>
+    }
+
+    // ------------------------------------------------------------------ decisión
+
+    /**
+     * RN-07: los montos que superan el umbral pasan al comité.
+     */
+    public void escalateToCommittee(CreditPolicy policy, Instant now) {
+<span class="fc" id="L258">        requireNonNull(policy, &quot;Credit policy cannot be null&quot;);</span>
+<span class="fc" id="L259">        requireStatus(LoanApplicationStatus.UNDER_REVIEW, &quot;escalate to committee&quot;);</span>
+<span class="fc" id="L260">        requireRiskAssessment();</span>
+<span class="fc bfc" id="L261" title="All 2 branches covered.">        if (!policy.requiresCommittee(requestedAmount)) {</span>
+<span class="fc" id="L262">            throw new BusinessRuleException(&quot;RN-07&quot;,</span>
+                    &quot;Amount &quot; + requestedAmount + &quot; does not require committee approval&quot;);
+        }
+<span class="fc" id="L265">        changeStatus(LoanApplicationStatus.IN_COMMITTEE, now);</span>
+<span class="fc" id="L266">    }</span>
+
+    /**
+     * Aprueba la solicitud y genera el plan de pagos (RF-16).
+     * RN-09a: si la evaluación recomendó negar, la justificación es obligatoria.
+     */
+    public void approve(String decidedBy, String justification, CreditPolicy policy, Instant now) {
+<span class="fc" id="L273">        ensureCanBeDecided(policy);</span>
+<span class="fc" id="L274">        boolean followsRecommendation = riskAssessment.recommendsApproval();</span>
+<span class="fc bfc" id="L275" title="All 6 branches covered.">        if (!followsRecommendation &amp;&amp; (justification == null || justification.isBlank())) {</span>
+<span class="fc" id="L276">            throw new BusinessRuleException(&quot;RN-09a&quot;,</span>
+                    &quot;Approving against the automatic recommendation requires a justification&quot;);
+        }
+<span class="fc" id="L279">        Decision newDecision = new Decision(true, decidedBy, isInCommittee(), followsRecommendation,</span>
+                justification, now);
+<span class="fc" id="L281">        PaymentPlan plan = AmortizationCalculator.paymentPlan(requestedAmount, interestRate, term,</span>
+<span class="fc" id="L282">                LocalDate.ofInstant(now, ZoneOffset.UTC));</span>
+
+<span class="fc" id="L284">        boolean byCommittee = isInCommittee();</span>
+<span class="fc" id="L285">        changeStatus(LoanApplicationStatus.APPROVED, now);</span>
+<span class="fc" id="L286">        this.decision = newDecision;</span>
+<span class="fc" id="L287">        this.paymentPlan = plan;</span>
+<span class="fc" id="L288">        addEvent(new LoanApplicationApproved(UUID.randomUUID(), now, idValue(), number.getValue(),</span>
+<span class="fc" id="L289">                requestedAmount, plan.monthlyInstallment(), byCommittee));</span>
+<span class="fc" id="L290">    }</span>
+
+    /**
+     * Niega la solicitud. RN-09: el motivo es obligatorio.
+     */
+    public void reject(String decidedBy, String reason, CreditPolicy policy, Instant now) {
+<span class="fc" id="L296">        ensureCanBeDecided(policy);</span>
+<span class="fc" id="L297">        String validReason = requireNonBlank(reason, &quot;A rejection reason is required (RN-09)&quot;);</span>
+<span class="fc" id="L298">        Decision newDecision = new Decision(false, decidedBy, isInCommittee(),</span>
+<span class="fc bfc" id="L299" title="All 2 branches covered.">                !riskAssessment.recommendsApproval(), validReason, now);</span>
+<span class="fc" id="L300">        changeStatus(LoanApplicationStatus.REJECTED, now);</span>
+<span class="fc" id="L301">        this.decision = newDecision;</span>
+<span class="fc" id="L302">        addEvent(new LoanApplicationRejected(UUID.randomUUID(), now, idValue(), number.getValue(), validReason));</span>
+<span class="fc" id="L303">    }</span>
+
+    // ------------------------------------------------------------------ desembolso y cancelación
+
+    /**
+     * RN-10: solo se desembolsa una solicitud aprobada, por el monto aprobado.
+     */
+    public void disburse(String disbursedBy, Instant now) {
+<span class="fc" id="L311">        Disbursement newDisbursement = new Disbursement(requestedAmount, disbursedBy, now);</span>
+<span class="fc" id="L312">        changeStatus(LoanApplicationStatus.DISBURSED, now);</span>
+<span class="fc" id="L313">        this.disbursement = newDisbursement;</span>
+<span class="fc" id="L314">        addEvent(new LoanApplicationDisbursed(UUID.randomUUID(), now, idValue(), number.getValue(),</span>
+                requestedAmount));
+<span class="fc" id="L316">    }</span>
+
+    /**
+     * RN-11: el cliente solo puede cancelar en DRAFT o SUBMITTED (lo garantizan las transiciones).
+     */
+    public void cancel(String reason, Instant now) {
+<span class="fc" id="L322">        String validReason = requireNonBlank(reason, &quot;A cancellation reason is required&quot;);</span>
+<span class="fc" id="L323">        changeStatus(LoanApplicationStatus.CANCELLED, now);</span>
+<span class="fc" id="L324">        this.cancellationReason = validReason;</span>
+<span class="fc" id="L325">    }</span>
+
+    // ------------------------------------------------------------------ apoyo
+
+    private void ensureCanBeDecided(CreditPolicy policy) {
+<span class="fc" id="L330">        requireNonNull(policy, &quot;Credit policy cannot be null&quot;);</span>
+<span class="fc bfc" id="L331" title="All 4 branches covered.">        if (status != LoanApplicationStatus.UNDER_REVIEW &amp;&amp; status != LoanApplicationStatus.IN_COMMITTEE) {</span>
+<span class="fc" id="L332">            throw new BusinessRuleException(&quot;INVALID_TRANSITION&quot;,</span>
+                    &quot;Only applications UNDER_REVIEW or IN_COMMITTEE can be decided, current: &quot; + status);
+        }
+<span class="fc" id="L335">        requireRiskAssessment();</span>
+<span class="fc bfc" id="L336" title="All 4 branches covered.">        if (policy.requiresCommittee(requestedAmount) &amp;&amp; !isInCommittee()) {</span>
+<span class="fc" id="L337">            throw new BusinessRuleException(&quot;RN-07&quot;,</span>
+                    &quot;Amount &quot; + requestedAmount + &quot; requires a committee decision&quot;);
+        }
+<span class="fc" id="L340">    }</span>
+
+    private void requireRiskAssessment() {
+<span class="fc bfc" id="L343" title="All 2 branches covered.">        if (riskAssessment == null) {</span>
+<span class="fc" id="L344">            throw new BusinessRuleException(&quot;RISK_NOT_ASSESSED&quot;, &quot;The application has not been risk assessed&quot;);</span>
+        }
+<span class="fc" id="L346">    }</span>
+
+    private void requireStatus(LoanApplicationStatus expected, String action) {
+<span class="fc bfc" id="L349" title="All 2 branches covered.">        if (status != expected) {</span>
+<span class="fc" id="L350">            throw new BusinessRuleException(&quot;INVALID_TRANSITION&quot;,</span>
+                    &quot;Cannot &quot; + action + &quot; an application in status &quot; + status);
+        }
+<span class="fc" id="L353">    }</span>
+
+    private void changeStatus(LoanApplicationStatus target, Instant now) {
+<span class="fc" id="L356">        requireNonNull(now, &quot;Date cannot be null&quot;);</span>
+<span class="fc" id="L357">        LoanApplicationStatus previous = status;</span>
+<span class="fc" id="L358">        this.status = status.transitionTo(target);</span>
+<span class="fc" id="L359">        touch(now);</span>
+<span class="fc" id="L360">        addEvent(new LoanApplicationStatusChanged(UUID.randomUUID(), now, idValue(), number.getValue(),</span>
+                previous, target));
+<span class="fc" id="L362">    }</span>
+
+    private void touch(Instant now) {
+<span class="fc" id="L365">        this.updatedAt = requireNonNull(now, &quot;Date cannot be null&quot;);</span>
+<span class="fc" id="L366">    }</span>
+
+    private boolean isInCommittee() {
+<span class="fc bfc" id="L369" title="All 2 branches covered.">        return status == LoanApplicationStatus.IN_COMMITTEE;</span>
+    }
+
+    private UUID idValue() {
+<span class="fc" id="L373">        return getId().getValue();</span>
+    }
+
+    private List&lt;Observation&gt; pendingObservations() {
+<span class="fc" id="L377">        return observations.stream().filter(Observation::isPending).toList();</span>
+    }
+
+    // ------------------------------------------------------------------ getters
+
+<span class="fc" id="L382">    public ApplicationNumber getNumber() { return number; }</span>
+<span class="fc" id="L383">    public CustomerId getCustomerId() { return customerId; }</span>
+<span class="fc" id="L384">    public CreditProductId getProductId() { return productId; }</span>
+<span class="fc" id="L385">    public Money getRequestedAmount() { return requestedAmount; }</span>
+<span class="fc" id="L386">    public Term getTerm() { return term; }</span>
+<span class="fc" id="L387">    public InterestRate getInterestRate() { return interestRate; }</span>
+<span class="fc" id="L388">    public Money getStudyFee() { return studyFee; }</span>
+<span class="nc" id="L389">    public Set&lt;RequirementType&gt; getRequiredRequirements() { return requiredRequirements; }</span>
+<span class="fc" id="L390">    public LoanApplicationStatus getStatus() { return status; }</span>
+<span class="fc" id="L391">    public List&lt;SubmittedRequirement&gt; getRequirements() { return List.copyOf(requirements.values()); }</span>
+<span class="fc" id="L392">    public List&lt;Observation&gt; getObservations() { return List.copyOf(observations); }</span>
+<span class="fc" id="L393">    public Optional&lt;StudyFeePayment&gt; getStudyFeePayment() { return Optional.ofNullable(studyFeePayment); }</span>
+<span class="fc" id="L394">    public Optional&lt;RiskAssessment&gt; getRiskAssessment() { return Optional.ofNullable(riskAssessment); }</span>
+<span class="fc" id="L395">    public Optional&lt;Decision&gt; getDecision() { return Optional.ofNullable(decision); }</span>
+<span class="fc" id="L396">    public Optional&lt;PaymentPlan&gt; getPaymentPlan() { return Optional.ofNullable(paymentPlan); }</span>
+<span class="fc" id="L397">    public Optional&lt;Disbursement&gt; getDisbursement() { return Optional.ofNullable(disbursement); }</span>
+<span class="fc" id="L398">    public Optional&lt;String&gt; getCancellationReason() { return Optional.ofNullable(cancellationReason); }</span>
+<span class="fc" id="L399">    public Instant getCreatedAt() { return createdAt; }</span>
+<span class="fc" id="L400">    public Instant getUpdatedAt() { return updatedAt; }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

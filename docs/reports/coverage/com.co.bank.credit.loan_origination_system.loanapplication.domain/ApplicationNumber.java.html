@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ApplicationNumber.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">loan-origination-system</a> &gt; <a href="index.source.html" class="el_package">com.co.bank.credit.loan_origination_system.loanapplication.domain</a> &gt; <span class="el_source">ApplicationNumber.java</span></div><h1>ApplicationNumber.java</h1><pre class="source lang-java linenums">package com.co.bank.credit.loan_origination_system.loanapplication.domain;
+
+import java.util.regex.Pattern;
+
+import static com.co.bank.credit.loan_origination_system.shared.domain.utils.Validate.requireNonBlank;
+import static com.co.bank.credit.loan_origination_system.shared.domain.utils.Validate.requirePattern;
+import static com.co.bank.credit.loan_origination_system.shared.domain.utils.Validate.requireRange;
+
+/**
+ * Número legible de la solicitud: LOS-AAAA-NNNNNN (por ejemplo LOS-2026-000123).
+ */
+public final class ApplicationNumber {
+
+    private static final String PREFIX = &quot;LOS&quot;;
+<span class="fc" id="L15">    private static final Pattern PATTERN = Pattern.compile(&quot;^LOS-\\d{4}-\\d{6}$&quot;);</span>
+    private static final int MAX_SEQUENCE = 999_999;
+
+    private final String value;
+
+<span class="fc" id="L20">    private ApplicationNumber(String value) {</span>
+<span class="fc" id="L21">        this.value = value;</span>
+<span class="fc" id="L22">    }</span>
+
+    public static ApplicationNumber of(String value) {
+<span class="fc" id="L25">        String normalized = requireNonBlank(value, &quot;Application number cannot be null or blank&quot;).toUpperCase();</span>
+<span class="fc" id="L26">        requirePattern(normalized, PATTERN, &quot;Invalid application number: &quot; + value);</span>
+<span class="fc" id="L27">        return new ApplicationNumber(normalized);</span>
+    }
+
+    public static ApplicationNumber of(int year, int sequence) {
+<span class="fc" id="L31">        requireRange(year, 2000, 9999, &quot;Application year&quot;);</span>
+<span class="fc" id="L32">        requireRange(sequence, 1, MAX_SEQUENCE, &quot;Application sequence&quot;);</span>
+<span class="fc" id="L33">        return new ApplicationNumber(&quot;%s-%d-%06d&quot;.formatted(PREFIX, year, sequence));</span>
+    }
+
+    public int getYear() {
+<span class="fc" id="L37">        return Integer.parseInt(value.substring(4, 8));</span>
+    }
+
+    public int getSequence() {
+<span class="fc" id="L41">        return Integer.parseInt(value.substring(9));</span>
+    }
+
+    public String getValue() {
+<span class="fc" id="L45">        return value;</span>
+    }
+
+    @Override
+    public boolean equals(Object o) {
+<span class="pc bpc" id="L50" title="1 of 2 branches missed.">        if (!(o instanceof ApplicationNumber that)) return false;</span>
+<span class="fc" id="L51">        return value.equals(that.value);</span>
+    }
+
+    @Override
+    public int hashCode() {
+<span class="nc" id="L56">        return value.hashCode();</span>
+    }
+
+    @Override
+    public String toString() {
+<span class="nc" id="L61">        return value;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

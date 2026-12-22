@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RequirementType.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">loan-origination-system</a> &gt; <a href="index.source.html" class="el_package">com.co.bank.credit.loan_origination_system.creditproduct.domain</a> &gt; <span class="el_source">RequirementType.java</span></div><h1>RequirementType.java</h1><pre class="source lang-java linenums">package com.co.bank.credit.loan_origination_system.creditproduct.domain;
+
+import com.co.bank.credit.loan_origination_system.shared.domain.exception.ValueObjectException;
+
+import java.util.Locale;
+
+/**
+ * Documentos que un producto puede exigir para radicar una solicitud.
+ */
+<span class="fc" id="L10">public enum RequirementType {</span>
+
+<span class="fc" id="L12">    IDENTITY_DOCUMENT(&quot;Documento de identidad&quot;),</span>
+<span class="fc" id="L13">    EMPLOYMENT_CERTIFICATE(&quot;Certificado laboral&quot;),</span>
+<span class="fc" id="L14">    PAY_STUBS(&quot;Desprendibles de pago&quot;),</span>
+<span class="fc" id="L15">    BANK_STATEMENTS(&quot;Extractos bancarios&quot;),</span>
+<span class="fc" id="L16">    VEHICLE_QUOTE(&quot;Cotización del vehículo&quot;);</span>
+
+    private final String description;
+
+<span class="fc" id="L20">    RequirementType(String description) {</span>
+<span class="fc" id="L21">        this.description = description;</span>
+<span class="fc" id="L22">    }</span>
+
+    public static RequirementType of(String value) {
+<span class="pc bpc" id="L25" title="2 of 4 branches missed.">        if (value == null || value.isBlank()) {</span>
+<span class="nc" id="L26">            throw new ValueObjectException(&quot;Requirement type cannot be null or blank&quot;);</span>
+        }
+        try {
+<span class="fc" id="L29">            return valueOf(value.trim().toUpperCase(Locale.ROOT));</span>
+<span class="fc" id="L30">        } catch (IllegalArgumentException e) {</span>
+<span class="fc" id="L31">            throw new ValueObjectException(&quot;Invalid requirement type: &quot; + value);</span>
+        }
+    }
+
+    public String getDescription() {
+<span class="nc" id="L36">        return description;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

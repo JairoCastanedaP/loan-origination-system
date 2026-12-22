@@ -29,7 +29,7 @@ class HexagonalArchitectureTest {
     private static final String APPLICATION = "..application..";
     private static final String INFRASTRUCTURE = "..infrastructure..";
     private static final String[] BUSINESS_MODULES = {
-            "..loanapplication..", "..customer..", "..creditproduct..", "..survey..", "..statistics.."};
+            "..loanapplication..", "..customer..", "..creditproduct..", "..survey..", "..statistics..", "..notification.."};
 
     @ArchTest
     static final ArchRule layersRespectTheDependencyDirection = layeredArchitecture()

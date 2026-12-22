@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>FindCreditProductByIdService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">loan-origination-system</a> &gt; <a href="index.source.html" class="el_package">com.co.bank.credit.loan_origination_system.creditproduct.application.service</a> &gt; <span class="el_source">FindCreditProductByIdService.java</span></div><h1>FindCreditProductByIdService.java</h1><pre class="source lang-java linenums">package com.co.bank.credit.loan_origination_system.creditproduct.application.service;
+
+import com.co.bank.credit.loan_origination_system.creditproduct.application.exception.CreditProductNotFoundException;
+import com.co.bank.credit.loan_origination_system.creditproduct.application.port.in.FindCreditProductByIdUseCase;
+import com.co.bank.credit.loan_origination_system.creditproduct.application.port.in.model.CreditProductView;
+import com.co.bank.credit.loan_origination_system.creditproduct.application.port.in.query.FindCreditProductByIdQuery;
+import com.co.bank.credit.loan_origination_system.creditproduct.application.port.out.CreditProductQueryPort;
+import com.co.bank.credit.loan_origination_system.creditproduct.domain.CreditProductId;
+
+import java.util.Objects;
+
+public class FindCreditProductByIdService implements FindCreditProductByIdUseCase {
+
+    private final CreditProductQueryPort creditProductQueryPort;
+
+<span class="fc" id="L16">    public FindCreditProductByIdService(CreditProductQueryPort creditProductQueryPort) {</span>
+<span class="fc" id="L17">        this.creditProductQueryPort = Objects.requireNonNull(creditProductQueryPort,</span>
+                &quot;creditProductQueryPort cannot be null&quot;);
+<span class="fc" id="L19">    }</span>
+
+    @Override
+    public CreditProductView findById(FindCreditProductByIdQuery query) {
+<span class="fc" id="L23">        Objects.requireNonNull(query, &quot;query cannot be null&quot;);</span>
+<span class="fc" id="L24">        return creditProductQueryPort.findViewById(CreditProductId.of(query.creditProductId()))</span>
+<span class="fc" id="L25">                .orElseThrow(() -&gt; new CreditProductNotFoundException(query.creditProductId()));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

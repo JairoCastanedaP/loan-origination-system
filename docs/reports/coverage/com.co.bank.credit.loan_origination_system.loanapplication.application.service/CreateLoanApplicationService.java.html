@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CreateLoanApplicationService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">loan-origination-system</a> &gt; <a href="index.source.html" class="el_package">com.co.bank.credit.loan_origination_system.loanapplication.application.service</a> &gt; <span class="el_source">CreateLoanApplicationService.java</span></div><h1>CreateLoanApplicationService.java</h1><pre class="source lang-java linenums">package com.co.bank.credit.loan_origination_system.loanapplication.application.service;
+
+import com.co.bank.credit.loan_origination_system.creditproduct.application.exception.CreditProductNotFoundException;
+import com.co.bank.credit.loan_origination_system.creditproduct.application.port.out.CreditProductCommandPort;
+import com.co.bank.credit.loan_origination_system.creditproduct.domain.CreditProduct;
+import com.co.bank.credit.loan_origination_system.creditproduct.domain.CreditProductId;
+import com.co.bank.credit.loan_origination_system.creditproduct.domain.Term;
+import com.co.bank.credit.loan_origination_system.customer.application.exception.CustomerNotFoundException;
+import com.co.bank.credit.loan_origination_system.customer.application.port.out.CustomerCommandPort;
+import com.co.bank.credit.loan_origination_system.customer.domain.CustomerId;
+import com.co.bank.credit.loan_origination_system.loanapplication.application.port.in.CreateLoanApplicationUseCase;
+import com.co.bank.credit.loan_origination_system.loanapplication.application.port.in.command.CreateLoanApplicationCommand;
+import com.co.bank.credit.loan_origination_system.loanapplication.application.port.in.model.LoanApplicationReference;
+import com.co.bank.credit.loan_origination_system.loanapplication.application.port.out.ApplicationNumberGeneratorPort;
+import com.co.bank.credit.loan_origination_system.loanapplication.application.port.out.LoanApplicationCommandPort;
+import com.co.bank.credit.loan_origination_system.loanapplication.domain.ApplicationNumber;
+import com.co.bank.credit.loan_origination_system.loanapplication.domain.LoanApplication;
+import com.co.bank.credit.loan_origination_system.loanapplication.domain.LoanApplicationId;
+import com.co.bank.credit.loan_origination_system.shared.application.port.out.PublishDomainEventsPort;
+import com.co.bank.credit.loan_origination_system.shared.domain.exception.BusinessRuleException;
+import com.co.bank.credit.loan_origination_system.shared.domain.model.Money;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Objects;
+
+/**
+ * Crea la solicitud en borrador. Valida, en este orden, que existan el cliente y el producto,
+ * RN-12 (una sola solicitud abierta por cliente y producto) y las condiciones del producto,
+ * antes de tomar un número consecutivo, para no gastar números en solicitudes rechazadas.
+ */
+public class CreateLoanApplicationService implements CreateLoanApplicationUseCase {
+
+    private final LoanApplicationCommandPort loanApplicationCommandPort;
+    private final ApplicationNumberGeneratorPort applicationNumberGeneratorPort;
+    private final CustomerCommandPort customerCommandPort;
+    private final CreditProductCommandPort creditProductCommandPort;
+    private final PublishDomainEventsPort publishDomainEventsPort;
+    private final Clock clock;
+
+    public CreateLoanApplicationService(LoanApplicationCommandPort loanApplicationCommandPort,
+                                        ApplicationNumberGeneratorPort applicationNumberGeneratorPort,
+                                        CustomerCommandPort customerCommandPort,
+                                        CreditProductCommandPort creditProductCommandPort,
+                                        PublishDomainEventsPort publishDomainEventsPort,
+<span class="fc" id="L47">                                        Clock clock) {</span>
+<span class="fc" id="L48">        this.loanApplicationCommandPort = Objects.requireNonNull(loanApplicationCommandPort,</span>
+                &quot;loanApplicationCommandPort cannot be null&quot;);
+<span class="fc" id="L50">        this.applicationNumberGeneratorPort = Objects.requireNonNull(applicationNumberGeneratorPort,</span>
+                &quot;applicationNumberGeneratorPort cannot be null&quot;);
+<span class="fc" id="L52">        this.customerCommandPort = Objects.requireNonNull(customerCommandPort, &quot;customerCommandPort cannot be null&quot;);</span>
+<span class="fc" id="L53">        this.creditProductCommandPort = Objects.requireNonNull(creditProductCommandPort,</span>
+                &quot;creditProductCommandPort cannot be null&quot;);
+<span class="fc" id="L55">        this.publishDomainEventsPort = Objects.requireNonNull(publishDomainEventsPort,</span>
+                &quot;publishDomainEventsPort cannot be null&quot;);
+<span class="fc" id="L57">        this.clock = Objects.requireNonNull(clock, &quot;clock cannot be null&quot;);</span>
+<span class="fc" id="L58">    }</span>
+
+    @Override
+    public LoanApplicationReference create(CreateLoanApplicationCommand command) {
+<span class="fc" id="L62">        Objects.requireNonNull(command, &quot;command cannot be null&quot;);</span>
+<span class="fc" id="L63">        CustomerId customerId = CustomerId.of(command.customerId());</span>
+<span class="fc" id="L64">        CreditProductId productId = CreditProductId.of(command.creditProductId());</span>
+<span class="fc" id="L65">        Money amount = Money.of(command.requestedAmount());</span>
+<span class="fc" id="L66">        Term term = Term.ofMonths(command.termMonths());</span>
+
+<span class="fc bfc" id="L68" title="All 2 branches covered.">        if (customerCommandPort.findById(customerId).isEmpty()) {</span>
+<span class="fc" id="L69">            throw new CustomerNotFoundException(customerId);</span>
+        }
+<span class="fc" id="L71">        CreditProduct product = creditProductCommandPort.findById(productId)</span>
+<span class="fc" id="L72">                .orElseThrow(() -&gt; new CreditProductNotFoundException(productId));</span>
+<span class="fc bfc" id="L73" title="All 2 branches covered.">        if (loanApplicationCommandPort.existsOpenApplication(customerId, productId)) {</span>
+<span class="fc" id="L74">            throw new BusinessRuleException(&quot;RN-12&quot;,</span>
+<span class="fc" id="L75">                    &quot;Customer &quot; + customerId + &quot; already has an open application for product &quot; + product.getName());</span>
+        }
+<span class="fc" id="L77">        product.ensureActive();</span>
+<span class="fc" id="L78">        product.validateConditions(amount, term);</span>
+
+<span class="fc" id="L80">        Instant now = clock.instant();</span>
+<span class="fc" id="L81">        ApplicationNumber number = applicationNumberGeneratorPort.next(LocalDate.ofInstant(now, clock.getZone()).getYear());</span>
+<span class="fc" id="L82">        LoanApplication application = LoanApplication.create(LoanApplicationId.generate(), number, customerId,</span>
+                product, amount, term, now);
+
+<span class="fc" id="L85">        loanApplicationCommandPort.save(application);</span>
+<span class="fc" id="L86">        publishDomainEventsPort.publishAll(application.pullDomainEvents());</span>
+<span class="fc" id="L87">        return new LoanApplicationReference(application.getId().getValue(), number.getValue());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

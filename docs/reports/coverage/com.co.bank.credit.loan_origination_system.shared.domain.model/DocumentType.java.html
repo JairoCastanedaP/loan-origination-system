@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>DocumentType.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">loan-origination-system</a> &gt; <a href="index.source.html" class="el_package">com.co.bank.credit.loan_origination_system.shared.domain.model</a> &gt; <span class="el_source">DocumentType.java</span></div><h1>DocumentType.java</h1><pre class="source lang-java linenums">package com.co.bank.credit.loan_origination_system.shared.domain.model;
+
+import com.co.bank.credit.loan_origination_system.shared.domain.exception.ValueObjectException;
+
+import java.util.Locale;
+import java.util.regex.Pattern;
+
+/**
+ * Tipos de documento de identidad aceptados, con el formato válido de cada uno.
+ */
+<span class="fc" id="L11">public enum DocumentType {</span>
+
+<span class="fc" id="L13">    CC(&quot;Cédula de ciudadanía&quot;, &quot;^\\d{6,10}$&quot;),</span>
+<span class="fc" id="L14">    CE(&quot;Cédula de extranjería&quot;, &quot;^[A-Z0-9]{6,10}$&quot;),</span>
+<span class="fc" id="L15">    PA(&quot;Pasaporte&quot;, &quot;^[A-Z0-9]{6,12}$&quot;);</span>
+
+    private final String description;
+    private final Pattern pattern;
+
+<span class="fc" id="L20">    DocumentType(String description, String regex) {</span>
+<span class="fc" id="L21">        this.description = description;</span>
+<span class="fc" id="L22">        this.pattern = Pattern.compile(regex);</span>
+<span class="fc" id="L23">    }</span>
+
+    public static DocumentType of(String value) {
+<span class="pc bpc" id="L26" title="2 of 4 branches missed.">        if (value == null || value.isBlank()) {</span>
+<span class="nc" id="L27">            throw new ValueObjectException(&quot;Document type cannot be null or blank&quot;);</span>
+        }
+        try {
+<span class="fc" id="L30">            return valueOf(value.trim().toUpperCase(Locale.ROOT));</span>
+<span class="fc" id="L31">        } catch (IllegalArgumentException e) {</span>
+<span class="fc" id="L32">            throw new ValueObjectException(&quot;Invalid document type: &quot; + value);</span>
+        }
+    }
+
+    public boolean isValidNumber(String number) {
+<span class="pc bpc" id="L37" title="1 of 4 branches missed.">        return number != null &amp;&amp; pattern.matcher(number).matches();</span>
+    }
+
+    public String getDescription() {
+<span class="nc" id="L41">        return description;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

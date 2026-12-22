@@ -1,0 +1,19 @@
+info:
+  name: notificaciones
+  type: http
+  seq: 7
+
+http:
+  method: GET
+  url: "{{BASE_URL}}/loan-applications/{{LOAN_ID}}/notifications"
+  auth: inherit
+
+docs: |-
+  RF-20. Notificaciones que generó el consumidor de Kafka para la última solicitud creada (LOAN_ID).
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

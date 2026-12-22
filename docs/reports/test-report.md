@@ -1,0 +1,44 @@
+# Reporte de pruebas
+
+Generado con `./mvnw clean verify` el 2026-12-21.
+
+**416 pruebas, 0 fallidas.**
+
+| Suite | Pruebas | Fallidas |
+|---|---|---|
+| `LoanOriginationSystemApplicationTests` | 1 | 0 |
+| `api.LoanOriginationApiTest` | 11 | 0 |
+| `architecture.HexagonalArchitectureTest` | 12 | 0 |
+| `creditproduct.application.CreditProductServicesTest` | 5 | 0 |
+| `creditproduct.domain.CreditProductIdTest` | 6 | 0 |
+| `creditproduct.domain.CreditProductTest` | 15 | 0 |
+| `creditproduct.domain.InterestRateTest` | 14 | 0 |
+| `creditproduct.domain.TermTest` | 13 | 0 |
+| `customer.application.CustomerServicesTest` | 6 | 0 |
+| `customer.domain.CustomerTest` | 5 | 0 |
+| `customer.infrastructure.out.persistence.InMemoryCustomerAdapterContractTest` | 5 | 0 |
+| `customer.infrastructure.out.persistence.jpa.CustomerJpaAdapterContractTest` | 5 | 0 |
+| `loanapplication.application.LoanApplicationReviewServicesTest` | 13 | 0 |
+| `loanapplication.application.LoanApplicationServicesTest` | 9 | 0 |
+| `loanapplication.domain.ApplicationNumberTest` | 13 | 0 |
+| `loanapplication.domain.CreditPolicyTest` | 15 | 0 |
+| `loanapplication.domain.CreditScoreTest` | 6 | 0 |
+| `loanapplication.domain.LoanApplicationEdgeCasesTest` | 14 | 0 |
+| `loanapplication.domain.LoanApplicationStatusTest` | 138 | 0 |
+| `loanapplication.domain.LoanApplicationTest` | 15 | 0 |
+| `loanapplication.domain.amortization.AmortizationCalculatorTest` | 4 | 0 |
+| `loanapplication.infrastructure.out.messaging.kafka.LoanApplicationEventKafkaPublisherTest` | 4 | 0 |
+| `notification.application.RegisterNotificationServiceTest` | 4 | 0 |
+| `notification.infrastructure.in.messaging.LoanApplicationEventsKafkaConsumerTest` | 2 | 0 |
+| `shared.domain.kernel.AggregateRootTest` | 5 | 0 |
+| `shared.domain.model.DocumentNumberTest` | 11 | 0 |
+| `shared.domain.model.EmailTest` | 10 | 0 |
+| `shared.domain.model.MoneyTest` | 8 | 0 |
+| `shared.domain.model.PersonNameTest` | 9 | 0 |
+| `shared.domain.model.PhoneNumberTest` | 12 | 0 |
+| `shared.domain.utils.ValidateTest` | 4 | 0 |
+| `shared.infrastructure.transaction.TransactionalUseCaseDecoratorTest` | 1 | 0 |
+| `survey.application.AnswerSurveyServiceTest` | 4 | 0 |
+| `survey.domain.SurveyTest` | 17 | 0 |
+
+La cobertura de JaCoCo (domain y application) está en [`coverage/index.html`](coverage/index.html).
