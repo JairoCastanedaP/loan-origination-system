@@ -12,6 +12,8 @@ import com.co.bank.credit.loan_origination_system.loanapplication.application.po
 import com.co.bank.credit.loan_origination_system.loanapplication.application.port.in.ExpireOverdueLoanApplicationsUseCase;
 import com.co.bank.credit.loan_origination_system.loanapplication.application.port.in.FindLoanApplicationByIdUseCase;
 import com.co.bank.credit.loan_origination_system.loanapplication.application.port.in.FindPaymentPlanUseCase;
+import com.co.bank.credit.loan_origination_system.loanapplication.application.port.in.FindStatusHistoryUseCase;
+import com.co.bank.credit.loan_origination_system.loanapplication.application.port.in.RecordStatusChangeUseCase;
 import com.co.bank.credit.loan_origination_system.loanapplication.application.port.in.ObserveLoanApplicationUseCase;
 import com.co.bank.credit.loan_origination_system.loanapplication.application.port.in.RegisterStudyFeePaymentUseCase;
 import com.co.bank.credit.loan_origination_system.loanapplication.application.port.in.RejectLoanApplicationUseCase;
@@ -22,6 +24,7 @@ import com.co.bank.credit.loan_origination_system.loanapplication.application.po
 import com.co.bank.credit.loan_origination_system.loanapplication.application.port.out.LoanApplicationCommandPort;
 import com.co.bank.credit.loan_origination_system.loanapplication.application.port.out.LoanApplicationQueryPort;
 import com.co.bank.credit.loan_origination_system.loanapplication.application.port.out.RiskBureauPort;
+import com.co.bank.credit.loan_origination_system.loanapplication.application.port.out.StatusHistoryPort;
 import com.co.bank.credit.loan_origination_system.loanapplication.application.service.ApproveLoanApplicationService;
 import com.co.bank.credit.loan_origination_system.loanapplication.application.service.AssessRiskService;
 import com.co.bank.credit.loan_origination_system.loanapplication.application.service.AttachRequirementService;
@@ -32,6 +35,8 @@ import com.co.bank.credit.loan_origination_system.loanapplication.application.se
 import com.co.bank.credit.loan_origination_system.loanapplication.application.service.ExpireOverdueLoanApplicationsService;
 import com.co.bank.credit.loan_origination_system.loanapplication.application.service.FindLoanApplicationByIdService;
 import com.co.bank.credit.loan_origination_system.loanapplication.application.service.FindPaymentPlanService;
+import com.co.bank.credit.loan_origination_system.loanapplication.application.service.FindStatusHistoryService;
+import com.co.bank.credit.loan_origination_system.loanapplication.application.service.RecordStatusChangeService;
 import com.co.bank.credit.loan_origination_system.loanapplication.application.service.ObserveLoanApplicationService;
 import com.co.bank.credit.loan_origination_system.loanapplication.application.service.RegisterStudyFeePaymentService;
 import com.co.bank.credit.loan_origination_system.loanapplication.application.service.RejectLoanApplicationService;
@@ -168,5 +173,18 @@ public class LoanApplicationConfig {
     @Bean
     FindPaymentPlanUseCase findPaymentPlanUseCase(LoanApplicationQueryPort queryPort) {
         return new FindPaymentPlanService(queryPort);
+    }
+
+    // ------------------------------------------------------------------ seguimiento (RF-19)
+
+    @Bean
+    RecordStatusChangeUseCase recordStatusChangeUseCase(StatusHistoryPort statusHistoryPort) {
+        return new RecordStatusChangeService(statusHistoryPort);
+    }
+
+    @Bean
+    FindStatusHistoryUseCase findStatusHistoryUseCase(StatusHistoryPort statusHistoryPort,
+                                                      LoanApplicationQueryPort queryPort) {
+        return new FindStatusHistoryService(statusHistoryPort, queryPort);
     }
 }

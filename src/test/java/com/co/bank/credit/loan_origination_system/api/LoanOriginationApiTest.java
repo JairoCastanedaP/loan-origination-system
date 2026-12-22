@@ -4,6 +4,7 @@ import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
@@ -29,6 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * dígitos del documento.
  */
 @SpringBootTest
+@ActiveProfiles("memory")
 @AutoConfigureMockMvc
 class LoanOriginationApiTest {
 
@@ -136,6 +138,34 @@ class LoanOriginationApiTest {
                 {"loanApplicationId": "%s", "rating": 5, "comment": "Muy ágil"}""".formatted(id))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.id").exists());
+
+        mvc.perform(get(base + "/status-history"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(4)))
+                .andExpect(jsonPath("$.data[0].fromStatus").value("DRAFT"))
+                .andExpect(jsonPath("$.data[3].toStatus").value("DISBURSED"));
+    }
+
+    @Test
+    void seededProductsAndStatisticsAreAvailable() throws Exception {
+        mvc.perform(get("/api/v1/credit-products/11111111-1111-4111-8111-111111111111"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.name").value("Libre inversión"));
+        mvc.perform(get("/api/v1/credit-products/22222222-2222-4222-8222-222222222222"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.maxTermMonths").value(72));
+
+        String id = underReview(registerCustomer(720), createProduct());
+        postJson("/api/v1/loan-applications/" + id + "/risk-assessment", "").andExpect(status().isOk());
+        postJson("/api/v1/loan-applications/" + id + "/rejection", """
+                {"decidedBy": "analista-01", "reason": "Ingresos no verificables"}""")
+                .andExpect(status().isNoContent());
+
+        mvc.perform(get("/api/v1/statistics"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalApplications").isNumber())
+                .andExpect(jsonPath("$.data.byStatus.REJECTED").isNumber())
+                .andExpect(jsonPath("$.data.rejectionReasons['Ingresos no verificables']").value(1));
     }
 
     @Test

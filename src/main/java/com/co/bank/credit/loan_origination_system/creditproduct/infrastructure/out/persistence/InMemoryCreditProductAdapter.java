@@ -5,6 +5,7 @@ import com.co.bank.credit.loan_origination_system.creditproduct.application.port
 import com.co.bank.credit.loan_origination_system.creditproduct.application.port.out.CreditProductQueryPort;
 import com.co.bank.credit.loan_origination_system.creditproduct.domain.CreditProduct;
 import com.co.bank.credit.loan_origination_system.creditproduct.domain.CreditProductId;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 import java.util.Map;
@@ -12,9 +13,11 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Adaptador temporal en memoria. En la fase 06 lo reemplaza el adaptador JPA con PostgreSQL.
+ * Adaptador en memoria (perfil {@code memory}), para ejecutar sin base de datos. En el perfil
+ * {@code postgres} se usa el adaptador JPA.
  */
 @Component
+@Profile("memory")
 public class InMemoryCreditProductAdapter implements CreditProductCommandPort, CreditProductQueryPort {
 
     private final Map<CreditProductId, CreditProduct> products = new ConcurrentHashMap<>();

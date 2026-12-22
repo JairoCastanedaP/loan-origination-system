@@ -10,6 +10,7 @@ import com.co.bank.credit.loan_origination_system.loanapplication.domain.Applica
 import com.co.bank.credit.loan_origination_system.loanapplication.domain.LoanApplication;
 import com.co.bank.credit.loan_origination_system.loanapplication.domain.LoanApplicationId;
 import com.co.bank.credit.loan_origination_system.loanapplication.domain.LoanApplicationStatus;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -18,10 +19,12 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Adaptador temporal en memoria. En la fase 06 lo reemplaza el adaptador JPA con PostgreSQL.
+ * Adaptador en memoria (perfil {@code memory}), para ejecutar sin base de datos. En el perfil
+ * {@code postgres} se usa el adaptador JPA.
  * El consecutivo por año pasará a una secuencia de la base de datos.
  */
 @Component
+@Profile("memory")
 public class InMemoryLoanApplicationAdapter
         implements LoanApplicationCommandPort, LoanApplicationQueryPort, ApplicationNumberGeneratorPort {
 
@@ -56,7 +59,12 @@ public class InMemoryLoanApplicationAdapter
     }
 
     @Override
-    public ApplicationNumber next(int year) {
+    public List<LoanApplicationView> findAllViews() {
+        return applications.values().stream().map(LoanApplicationView::from).toList();
+    }
+
+    @Override
+    public synchronized ApplicationNumber next(int year) {
         return ApplicationNumber.of(year, sequences.merge(year, 1, Integer::sum));
     }
 }
