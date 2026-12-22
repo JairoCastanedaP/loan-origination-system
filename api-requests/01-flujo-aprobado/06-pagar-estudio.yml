@@ -1,0 +1,26 @@
+info:
+  name: pagar-estudio
+  type: http
+  seq: 6
+
+http:
+  method: POST
+  url: "{{BASE_URL}}/loan-applications/{{LOAN_ID}}/study-fee-payment"
+  body:
+    type: json
+    data: |-
+      {
+        "amount": 80000,
+        "paymentReference": "PSE-20261221-0001"
+      }
+  auth: inherit
+
+docs: |-
+  RF-08. El valor debe ser igual a la tarifa del producto (RN-03). Pasa a UNDER_REVIEW.
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

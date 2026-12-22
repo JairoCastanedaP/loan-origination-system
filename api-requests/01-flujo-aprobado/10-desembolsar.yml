@@ -1,0 +1,25 @@
+info:
+  name: desembolsar
+  type: http
+  seq: 10
+
+http:
+  method: POST
+  url: "{{BASE_URL}}/loan-applications/{{LOAN_ID}}/disbursement"
+  body:
+    type: json
+    data: |-
+      {
+        "disbursedBy": "operaciones-01"
+      }
+  auth: inherit
+
+docs: |-
+  RF-17
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

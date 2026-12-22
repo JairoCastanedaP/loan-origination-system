@@ -1,0 +1,19 @@
+info:
+  name: radicar-sin-requisitos
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{BASE_URL}}/loan-applications/{{LOAN_ID}}/submission"
+  auth: inherit
+
+docs: |-
+  Error esperado: 422 con code RN-02 (faltan requisitos).
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

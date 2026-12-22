@@ -1,0 +1,28 @@
+info:
+  name: monto-fuera-de-rango-422
+  type: http
+  seq: 4
+
+http:
+  method: POST
+  url: "{{BASE_URL}}/loan-applications"
+  body:
+    type: json
+    data: |-
+      {
+        "customerId": "{{CUSTOMER_ID}}",
+        "creditProductId": "{{VEHICLE_PRODUCT_ID}}",
+        "requestedAmount": 1000000,
+        "termMonths": 24
+      }
+  auth: inherit
+
+docs: |-
+  422 con code RN-01: el producto Vehículo exige mínimo 5.000.000.
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

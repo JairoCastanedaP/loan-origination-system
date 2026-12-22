@@ -1,0 +1,31 @@
+info:
+  name: datos-invalidos-400
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{BASE_URL}}/customers"
+  body:
+    type: json
+    data: |-
+      {
+        "documentType": "CC",
+        "documentNumber": "1020304050",
+        "firstName": "Laura",
+        "lastName": "Gómez",
+        "email": "no-es-un-correo",
+        "phone": "3001234567",
+        "monthlyIncome": -1
+      }
+  auth: inherit
+
+docs: |-
+  400 con fieldErrors por campo.
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

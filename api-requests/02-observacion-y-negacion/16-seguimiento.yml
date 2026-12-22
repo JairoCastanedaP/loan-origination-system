@@ -1,0 +1,16 @@
+info:
+  name: seguimiento
+  type: http
+  seq: 16
+
+http:
+  method: GET
+  url: "{{BASE_URL}}/loan-applications/{{LOAN_ID}}/status-history"
+  auth: inherit
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

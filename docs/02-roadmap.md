@@ -25,7 +25,7 @@ Este roadmap muestra cómo evoluciona el Loan Origination System, fase por fase.
 | 05 | architecture/05-rest-adapter | API REST v1, DTOs, manejo de errores, Swagger y adaptadores temporales en memoria | ✅ |
 | 06 | architecture/06-persistence-adapters | PostgreSQL con Spring Data JPA, perfiles `postgres`/`memory`, seguimiento (RF-19) y estadísticas (RF-22) | ✅ |
 | 07 | architecture/07-integrations | Eventos de la solicitud a Kafka, consumidor de notificaciones y job de vencimiento | ✅ |
-| 08 | architecture/08-packaging-deployment | Central de riesgo REST, CSV, imagen Docker de la app y colección Bruno | ⏳ |
+| 08 | architecture/08-packaging-deployment | Central de riesgo REST, CSV e imagen Docker de la app | ⏳ |
 
 ## 4. Detalle de las fases
 
@@ -201,6 +201,12 @@ Sigue el diseño de la clase 09 del curso (*Kafka Adapter*).
 - **Job de vencimiento (RF-13):** `ExpireOverdueLoanApplicationsJob` es un adaptador de entrada `@Scheduled` que ejecuta `ExpireOverdueLoanApplicationsUseCase` cada hora (`app.jobs.expire-overdue.cron`).
 - **Configuración:** `app.kafka.enabled` (variable `KAFKA_ENABLED`) apaga Kafka. El perfil `memory` y las pruebas no usan Kafka.
 - **Verificación:** se recorrió el flujo contra PostgreSQL y Kafka reales: cada evento llegó al tópico y el consumidor generó las notificaciones. 399 pruebas en total.
+
+### Colección de peticiones
+
+- `api-requests/`: colección de Bruno (formato OpenCollection YAML, como la del curso) con 39 peticiones en 4 carpetas: flujo aprobado, observación y negación, consultas y errores.
+- Las variables de la colección (`BASE_URL`, `PRODUCT_ID`…) y los scripts guardan los ids entre peticiones. El documento del cliente se genera en cada ejecución y termina en 750 o en 450 para obtener el score deseado de la central simulada.
+- Se ejecutó completa contra la API: todas las respuestas fueron las esperadas.
 
 ### 08
 

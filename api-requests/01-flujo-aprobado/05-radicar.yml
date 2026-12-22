@@ -1,0 +1,19 @@
+info:
+  name: radicar
+  type: http
+  seq: 5
+
+http:
+  method: POST
+  url: "{{BASE_URL}}/loan-applications/{{LOAN_ID}}/submission"
+  auth: inherit
+
+docs: |-
+  RF-07. Exige todos los requisitos del producto (RN-02). Pasa a SUBMITTED.
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

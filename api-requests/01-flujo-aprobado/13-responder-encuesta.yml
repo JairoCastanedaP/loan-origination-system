@@ -1,0 +1,27 @@
+info:
+  name: responder-encuesta
+  type: http
+  seq: 13
+
+http:
+  method: POST
+  url: "{{BASE_URL}}/surveys"
+  body:
+    type: json
+    data: |-
+      {
+        "loanApplicationId": "{{LOAN_ID}}",
+        "rating": 5,
+        "comment": "El proceso fue claro y rápido"
+      }
+  auth: inherit
+
+docs: |-
+  RF-21. Una sola vez por solicitud cerrada (RN-13).
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

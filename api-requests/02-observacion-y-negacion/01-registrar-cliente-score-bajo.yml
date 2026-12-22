@@ -1,0 +1,41 @@
+info:
+  name: registrar-cliente-score-bajo
+  type: http
+  seq: 1
+
+http:
+  method: POST
+  url: "{{BASE_URL}}/customers"
+  body:
+    type: json
+    data: |-
+      {
+        "documentType": "CC",
+        "documentNumber": "{{DOCUMENT}}",
+        "firstName": "Pedro",
+        "lastName": "Rojas",
+        "email": "pedro.rojas@example.com",
+        "phone": "3109876543",
+        "monthlyIncome": 3000000
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        // Documento terminado en 450: score 450, por debajo del mínimo (500).
+        bru.setVar("DOCUMENT", String(Date.now()).slice(-7) + "450");
+    - type: after-response
+      code: |-
+        const body = res.getBody();
+        if (res.getStatus() === 201) {
+          bru.setVar("CUSTOMER_ID", body.data.id);
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

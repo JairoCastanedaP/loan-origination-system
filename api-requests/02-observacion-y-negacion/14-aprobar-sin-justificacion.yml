@@ -1,0 +1,25 @@
+info:
+  name: aprobar-sin-justificacion
+  type: http
+  seq: 14
+
+http:
+  method: POST
+  url: "{{BASE_URL}}/loan-applications/{{LOAN_ID}}/approval"
+  body:
+    type: json
+    data: |-
+      {
+        "decidedBy": "analista-01"
+      }
+  auth: inherit
+
+docs: |-
+  Error esperado: 422 con code RN-09a (aprobar contra la recomendación exige justificación).
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

@@ -1,0 +1,25 @@
+info:
+  name: observar
+  type: http
+  seq: 9
+
+http:
+  method: POST
+  url: "{{BASE_URL}}/loan-applications/{{LOAN_ID}}/observations"
+  body:
+    type: json
+    data: |-
+      {
+        "description": "El certificado laboral tiene más de 30 días"
+      }
+  auth: inherit
+
+docs: |-
+  RF-11. Pasa a OBSERVED; el cliente tiene 5 días para subsanar (RN-08).
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

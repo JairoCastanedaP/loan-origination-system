@@ -1,0 +1,19 @@
+info:
+  name: seguimiento
+  type: http
+  seq: 12
+
+http:
+  method: GET
+  url: "{{BASE_URL}}/loan-applications/{{LOAN_ID}}/status-history"
+  auth: inherit
+
+docs: |-
+  RF-19. Historial de cambios de estado.
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

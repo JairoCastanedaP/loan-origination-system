@@ -1,0 +1,26 @@
+info:
+  name: cargar-documento-identidad
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{BASE_URL}}/loan-applications/{{LOAN_ID}}/requirements"
+  body:
+    type: json
+    data: |-
+      {
+        "requirementType": "IDENTITY_DOCUMENT",
+        "documentReference": "docs/cc-laura.pdf"
+      }
+  auth: inherit
+
+docs: |-
+  RF-06
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

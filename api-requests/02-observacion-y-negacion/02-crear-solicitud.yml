@@ -1,0 +1,34 @@
+info:
+  name: crear-solicitud
+  type: http
+  seq: 2
+
+http:
+  method: POST
+  url: "{{BASE_URL}}/loan-applications"
+  body:
+    type: json
+    data: |-
+      {
+        "customerId": "{{CUSTOMER_ID}}",
+        "creditProductId": "{{PRODUCT_ID}}",
+        "requestedAmount": 8000000,
+        "termMonths": 36
+      }
+  auth: inherit
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        const body = res.getBody();
+        if (res.getStatus() === 201) {
+          bru.setVar("LOAN_ID", body.data.id);
+        }
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
