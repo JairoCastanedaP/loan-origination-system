@@ -1,1 +1,285 @@
-# loan-origination-system
+<div align="center">
+
+# 🏦 Loan Origination System
+
+**Sistema de originación de créditos con Arquitectura Hexagonal (Puertos y Adaptadores)**
+
+Gestiona la solicitud de crédito desde la radicación hasta el desembolso: requisitos, pago del estudio, evaluación de riesgo, observaciones y subsanación, decisión del analista o del comité, plan de pagos y encuesta de satisfacción.
+
+![Java](https://img.shields.io/badge/Java-25-ED8B00?logo=openjdk&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.1.2-6DB33F?logo=springboot&logoColor=white)
+![Maven](https://img.shields.io/badge/Maven-3.10.1-C71A36?logo=apachemaven&logoColor=white)
+![JUnit](https://img.shields.io/badge/JUnit-6-25A162?logo=junit5&logoColor=white)
+![ArchUnit](https://img.shields.io/badge/ArchUnit-1.5.1-blue)
+![Pruebas](https://img.shields.io/badge/pruebas-395%20pasando-brightgreen)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
+![OpenAPI](https://img.shields.io/badge/OpenAPI-Swagger%20UI-85EA2D?logo=swagger&logoColor=black)
+![Estado](https://img.shields.io/badge/estado-en%20construcci%C3%B3n-yellow)
+
+</div>
+
+---
+
+Proyecto final del curso **Hexagonal Architecture with Java & Spring** (Galaxy Training, CURS-000631). La aplicación crece de adentro hacia afuera: primero el dominio y los casos de uso, que no dependen de ningún framework, y después los adaptadores que los conectan con el exterior.
+
+## 📊 Avance
+
+| Fase | Rama | Contenido | Estado |
+|---|---|---|---|
+| 00 | `architecture/00-project-foundation` | Proyecto base, requerimientos y roadmap | ✅ |
+| 01 | `architecture/01-domain-foundation` | `AggregateRoot`, eventos, validaciones, excepciones y VOs compartidos | ✅ |
+| 02 | `architecture/02-credit-domain` | Producto, cliente y solicitud de crédito con estados, política de crédito y plan de pagos | ✅ |
+| 02b | `architecture/02b-feature-packages` | Paquetes por módulo de negocio | ✅ |
+| 03 | `architecture/03-domain-testing` | Pruebas del dominio, casos límite y reglas de arquitectura (ArchUnit) | ✅ |
+| 04a | `architecture/04a-use-cases-intake` | Encuesta y casos de uso de radicación | ✅ |
+| 04b | `architecture/04b-use-cases-review` | Casos de uso de estudio, decisión, desembolso, vencimiento y consultas | ✅ |
+| 05 | `architecture/05-rest-adapter` | API REST v1, DTOs, manejo de errores y Swagger | ✅ |
+| 06 | `architecture/06-persistence-adapters` | PostgreSQL (JPA), seguimiento de estados y estadísticas | ✅ |
+| 07 | `architecture/07-integrations` | Kafka, job de vencimiento, central de riesgo REST y CSV | ⏳ |
+| 08 | `architecture/08-packaging-deployment` | Imagen Docker de la app, colección Bruno y cierre | ⏳ |
+
+El detalle de cada fase está en el [roadmap](docs/02-roadmap.md).
+
+## 🔄 Flujo del crédito
+
+```mermaid
+stateDiagram-v2
+    [*] --> DRAFT
+    DRAFT --> SUBMITTED: radicar
+    DRAFT --> CANCELLED: cancelar
+    SUBMITTED --> UNDER_REVIEW: pagar estudio
+    SUBMITTED --> CANCELLED: cancelar
+    UNDER_REVIEW --> OBSERVED: observar
+    OBSERVED --> REMEDIATED: subsanar
+    OBSERVED --> EXPIRED: plazo vencido
+    REMEDIATED --> UNDER_REVIEW: reanudar estudio
+    UNDER_REVIEW --> IN_COMMITTEE: monto > 50M
+    UNDER_REVIEW --> APPROVED: aprobar
+    UNDER_REVIEW --> REJECTED: negar
+    IN_COMMITTEE --> APPROVED: aprobar
+    IN_COMMITTEE --> REJECTED: negar
+    APPROVED --> DISBURSED: desembolsar
+    REJECTED --> [*]
+    DISBURSED --> [*]
+    EXPIRED --> [*]
+    CANCELLED --> [*]
+```
+
+1. El cliente crea la solicitud con producto, monto y plazo, carga los requisitos y la radica.
+2. Con el pago del estudio confirmado, la solicitud pasa a estudio.
+3. El sistema consulta el score, calcula la cuota y la capacidad de pago y emite una **recomendación automática** (`APPROVE` o `REJECT`, con sus motivos).
+4. El analista puede observar la solicitud. El cliente tiene 5 días para subsanar; si no lo hace, la solicitud vence.
+5. **La decisión final siempre es humana.** La toma el analista, o el comité si el monto supera 50.000.000 COP. Si se aparta de la recomendación, debe justificarla.
+6. Al aprobar se genera el plan de pagos. Después se registra el desembolso y el cliente responde la encuesta.
+
+<details>
+<summary><b>📏 Reglas de negocio principales</b></summary>
+
+| ID | Regla |
+|---|---|
+| RN-01 | Monto y plazo dentro de los límites del producto |
+| RN-02 | Solo se radica con todos los requisitos obligatorios del producto |
+| RN-03 | La solicitud pasa a estudio solo con el pago exacto de la tarifa de estudio |
+| RN-04 | Cuota fija con amortización francesa, usando la tasa mensual equivalente a la efectiva anual |
+| RN-05 | La cuota no puede superar el 40% del ingreso mensual |
+| RN-06 | Recomendación `APPROVE` solo con score ≥ 500 y RN-05 cumplida |
+| RN-07 | Los montos mayores a 50.000.000 COP los decide el comité |
+| RN-08 | 5 días calendario para subsanar una observación |
+| RN-09 / RN-09a | Negar exige motivo; apartarse de la recomendación exige justificación |
+| RN-11 | El cliente solo puede cancelar antes de que la solicitud entre a estudio |
+| RN-12 | Una sola solicitud abierta por cliente y producto |
+| RN-13 | Una encuesta por solicitud cerrada, con calificación de 1 a 5 |
+
+Los umbrales de RN-05 a RN-08 están reunidos en `CreditPolicy` para que sean configurables. La lista completa está en el [análisis de requerimientos](docs/01-analisis-de-requerimientos.md).
+
+</details>
+
+## 🧱 Arquitectura
+
+```mermaid
+flowchart LR
+    subgraph IN["Adaptadores de entrada"]
+        REST["REST + Swagger"]
+        JOB["Job de vencimiento"]
+    end
+    subgraph APP["Aplicación"]
+        PIN(["Puertos de entrada<br/>UseCase + Command/Query"])
+        SVC["Servicios"]
+        POUT(["Puertos de salida<br/>CommandPort / QueryPort"])
+    end
+    subgraph DOM["Dominio: Java puro"]
+        AGG["LoanApplication · CreditProduct<br/>Customer · Survey"]
+        POL["CreditPolicy · AmortizationCalculator"]
+    end
+    subgraph OUT["Adaptadores de salida"]
+        SQL[("PostgreSQL")]
+        RISK["Central de riesgo"]
+        MQ["Kafka (fase 07)"]
+    end
+    REST --> PIN
+    JOB --> PIN
+    PIN --> SVC
+    SVC --> DOM
+    SVC --> POUT
+    POUT -.-> SQL
+    POUT -.-> RISK
+    POUT -.-> MQ
+```
+
+- **Dominio:** agregados con `create`/`reconstitute`, Value Objects inmutables con `of(...)`, estados con `transitionTo(...)` y eventos de dominio como `record`. No importa nada fuera de `java.*`.
+- **Aplicación:**
+  - Un puerto de entrada por caso de uso, con su `Command` o `Query`.
+  - Los puertos de salida separan escritura y lectura: `XxxCommandPort` trabaja con el agregado y `XxxQueryPort` devuelve vistas.
+  - Los servicios no tienen anotaciones de Spring y reciben un `Clock` para no depender de la hora del sistema.
+- **Infraestructura:** adaptadores y configuración de Spring (`XxxConfig` con `@Bean`). Es la única capa que conoce frameworks.
+
+<details>
+<summary><b>🛡️ Reglas de arquitectura verificadas con ArchUnit</b></summary>
+
+`HexagonalArchitectureTest` hace fallar el build si:
+
+- Una capa depende de otra en sentido contrario (infraestructura → aplicación → dominio).
+- El dominio usa algo distinto de `java.*` y del propio dominio.
+- La aplicación usa Spring, Jakarta, Hibernate o Lombok.
+- `shared` depende de un módulo de negocio, o un módulo usa los adaptadores o los servicios de otro.
+- Los eventos no son `record` que implementan `DomainEvent`, o los puertos no son interfaces.
+
+</details>
+
+## 🧩 Casos de uso
+
+<details>
+<summary><b>Ver los 25 casos de uso por módulo</b></summary>
+
+| Módulo | Casos de uso |
+|---|---|
+| customer | Registrar cliente (documento único), consultar por id y por documento |
+| creditproduct | Crear producto, consultar producto |
+| loanapplication | Crear solicitud (RN-12 y número `LOS-AAAA-NNNNNN`), cargar requisito, radicar, registrar pago |
+| loanapplication | Evaluar riesgo, observar, subsanar, reanudar estudio, escalar al comité, aprobar, negar |
+| loanapplication | Desembolsar, cancelar, vencer solicitudes sin subsanar, consultar solicitud y plan de pagos |
+| loanapplication | Registrar y consultar el seguimiento de estados (RF-19) |
+| survey | Responder la encuesta |
+| statistics | Consultar estadísticas (RF-22) |
+
+</details>
+
+## 📁 Estructura
+
+```text
+src/main/java/com/co/bank/credit/loan_origination_system/
+├── loanapplication/   Solicitud de crédito (módulo central)
+│   ├── domain/            LoanApplication, estados, CreditPolicy, eventos, amortización
+│   ├── application/       port/in, port/out, service
+│   └── infrastructure/    config, in/rest, in/event, out/persistence (jpa y memoria), out/riskbureau
+├── customer/          Cliente
+├── creditproduct/     Producto de crédito
+├── survey/            Encuesta de satisfacción
+├── statistics/        Estadísticas (RF-22)
+└── shared/            AggregateRoot, DomainEvent, VOs, excepciones y puertos comunes
+```
+
+Cada módulo se divide en `domain`, `application` e `infrastructure`. Las pruebas replican la misma estructura en `src/test/java`.
+
+## 🛠️ Tecnologías
+
+| Componente | Tecnología |
+|---|---|
+| Lenguaje | Java 25 |
+| Framework | Spring Boot 4.1.2 |
+| Build | Maven 3.10.1 (wrapper incluido) |
+| API | Spring Web MVC, Jakarta Validation, springdoc-openapi 3.2.1 (Swagger UI) |
+| Pruebas | JUnit 6, AssertJ, MockMvc, ArchUnit 1.5.1 |
+| Persistencia | Spring Data JPA, Hibernate, PostgreSQL 16 (Docker Compose) |
+| Próximas fases | Kafka |
+
+## ▶️ Cómo ejecutar
+
+Requisitos: JDK 25 y Docker.
+
+**1. Configurar las credenciales.** Copia la plantilla y cambia la clave. El archivo `.env` no se versiona.
+
+```bash
+cp .env.example .env
+```
+
+**2. Levantar PostgreSQL** (queda en el puerto 5434):
+
+```bash
+docker compose up -d
+```
+
+**3. Arrancar la API** (en el puerto 8085):
+
+```bash
+./mvnw spring-boot:run
+```
+
+La documentación interactiva queda en [`http://localhost:8085/swagger-ui.html`](http://localhost:8085/swagger-ui.html). Al arrancar se crean dos productos de ejemplo:
+
+| Producto | Id |
+|---|---|
+| Libre inversión (24% E.A., 1M a 100M, 12 a 60 meses) | `11111111-1111-4111-8111-111111111111` |
+| Vehículo (19,5% E.A., 5M a 150M, 12 a 72 meses) | `22222222-2222-4222-8222-222222222222` |
+
+La central de riesgo está simulada: el score son los tres últimos dígitos del documento. Por ejemplo, CC `1020304750` da 750 y CC `1020304450` da 450, que recibe recomendación de negar.
+
+**Pruebas** (no necesitan base de datos):
+
+```bash
+./mvnw clean verify
+```
+
+Ejecuta las 395 pruebas: dominio, casos de uso, reglas de arquitectura y la API de punta a punta.
+
+<details>
+<summary><b>Otras opciones</b></summary>
+
+- Sin Docker ni base de datos, con los datos en memoria: `./mvnw spring-boot:run -Dspring-boot.run.profiles=memory`
+- Otro puerto: `SERVER_PORT=9090 ./mvnw spring-boot:run`
+- Empezar con la base de datos vacía: `docker compose down -v` y luego `docker compose up -d`
+
+</details>
+
+<details>
+<summary><b>🌐 Endpoints de la API v1</b></summary>
+
+| Método | Ruta | Acción |
+|---|---|---|
+| POST | `/api/v1/customers` | Registrar cliente |
+| GET | `/api/v1/customers/{id}` | Consultar cliente |
+| GET | `/api/v1/customers?documentType=CC&documentNumber=…` | Consultar cliente por documento |
+| POST | `/api/v1/credit-products` | Crear producto |
+| GET | `/api/v1/credit-products/{id}` | Consultar producto |
+| POST | `/api/v1/loan-applications` | Crear solicitud |
+| GET | `/api/v1/loan-applications/{id}` | Consultar solicitud |
+| GET | `/api/v1/loan-applications/{id}/payment-plan` | Consultar plan de pagos |
+| GET | `/api/v1/loan-applications/{id}/status-history` | Consultar seguimiento de estados (RF-19) |
+| POST | `/api/v1/loan-applications/{id}/requirements` | Cargar requisito |
+| POST | `/api/v1/loan-applications/{id}/submission` | Radicar |
+| POST | `/api/v1/loan-applications/{id}/study-fee-payment` | Registrar pago del estudio |
+| POST | `/api/v1/loan-applications/{id}/risk-assessment` | Evaluar riesgo |
+| POST | `/api/v1/loan-applications/{id}/observations` | Observar |
+| POST | `/api/v1/loan-applications/{id}/remediation` | Subsanar |
+| POST | `/api/v1/loan-applications/{id}/review-resumption` | Reanudar estudio |
+| POST | `/api/v1/loan-applications/{id}/committee-escalation` | Escalar al comité |
+| POST | `/api/v1/loan-applications/{id}/approval` | Aprobar |
+| POST | `/api/v1/loan-applications/{id}/rejection` | Negar |
+| POST | `/api/v1/loan-applications/{id}/disbursement` | Desembolsar |
+| POST | `/api/v1/loan-applications/{id}/cancellation` | Cancelar |
+| POST | `/api/v1/loan-applications/expirations` | Vencer solicitudes sin subsanar |
+| POST | `/api/v1/surveys` | Responder encuesta |
+| GET | `/api/v1/statistics` | Consultar estadísticas (RF-22) |
+
+Errores: 400 datos inválidos, 404 no encontrado, 409 duplicado y 422 regla de negocio incumplida, con el código de la regla en `code`.
+
+</details>
+
+## 📚 Documentación
+
+- [Análisis de requerimientos](docs/01-analisis-de-requerimientos.md): alcance, actores, requerimientos funcionales y no funcionales, reglas de negocio y modelo de dominio.
+- [Roadmap de entregas](docs/02-roadmap.md): fases, ramas y detalle de lo construido en cada una.
+
+## 👤 Autor
+
+**Jairo Alejandro Castañeda Pedraza**
