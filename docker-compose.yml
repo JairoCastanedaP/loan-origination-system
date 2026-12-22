@@ -1,37 +1,74 @@
-# Infraestructura de la aplicación: PostgreSQL, Kafka y Kafka UI. Uso: docker compose up -d
-# MySQL es opcional (perfil mysql de la app): docker compose --profile mysql up -d
-# La API en contenedor también es opcional: docker compose --profile app up -d
-#   El perfil de la API se elige al arrancar, sin reconstruir la imagen:
-#   APP_PROFILE=postgres | mysql | memory  (variable de entorno o archivo .env)
-# Lee las credenciales del archivo .env (plantilla: .env.example).
+# =====================================================================================================
+#  docker-compose.yml: todos los contenedores del proyecto, descritos en un solo archivo
+# =====================================================================================================
+#
+#  Docker Compose crea a partir de este archivo:
+#    - un CONTENEDOR por cada servicio (postgres, mysql, kafka, kafka-ui, app);
+#    - una RED interna (loan-origination-system_default) donde los contenedores se encuentran por el
+#      nombre del servicio: la app llega a la base en "postgres:5432", no en "localhost";
+#    - los VOLÚMENES con nombre (postgres-data, mysql-data), que guardan los datos fuera del contenedor.
+#
+#  Uso:
+#    docker compose up -d                                    PostgreSQL, Kafka y Kafka UI (la API se corre con ./mvnw)
+#    docker compose --profile mysql up -d                    lo anterior + MySQL
+#    docker compose --profile app up -d                      lo anterior + la API en contenedor
+#    APP_PROFILE=memory docker compose --profile app up -d app    cambiar el perfil de la API (sin reconstruir)
+#    docker compose --profile app up -d --build              reconstruir la imagen de la API tras cambiar código
+#    docker compose down                                     detener y borrar contenedores (los volúmenes quedan)
+#    docker compose down -v                                  ... y también los volúmenes: se pierden los datos
+#
+#  Variables: Compose lee el archivo .env de esta carpeta (plantilla: .env.example) y reemplaza ${VARIABLE}.
+#    ${VAR:-valor}   usa "valor" si VAR no está definida
+#    ${VAR:?mensaje} se detiene con "mensaje" si VAR no está definida (contraseñas obligatorias)
+#
+#  Puertos: "127.0.0.1:5434:5432" = puerto 5434 de TU equipo → puerto 5432 del contenedor. Con 127.0.0.1
+#  solo se aceptan conexiones desde tu propio equipo, no desde otros de la red.
+# =====================================================================================================
+
+# Nombre del proyecto: prefijo de contenedores, red y volúmenes (loan-origination-system-postgres-1, ...)
 name: loan-origination-system
 
 services:
+
+  # ---------------------------------------------------------------------------------------------------
+  #  PostgreSQL: base de datos por defecto (perfil postgres de la app)
+  # ---------------------------------------------------------------------------------------------------
   postgres:
+    # Imagen oficial ya construida de Docker Hub; la variante alpine es más liviana
     image: postgres:16-alpine
+    # La imagen crea la base y el usuario en el primer arranque con estas variables
     environment:
       POSTGRES_DB: ${DB_NAME:-loan_origination}
       POSTGRES_USER: ${DB_USERNAME:-loan_app}
       POSTGRES_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en .env}
+    # 5434 en tu equipo (para ./mvnw y DBeaver) → 5432 dentro del contenedor
     ports:
       - "127.0.0.1:${DB_PORT:-5434}:5432"
+    # Volumen con nombre montado donde PostgreSQL guarda sus archivos: los datos sobreviven aunque el
+    # contenedor se borre o se recree
     volumes:
       - postgres-data:/var/lib/postgresql/data
+    # Comando con el que Docker sabe si la base ya acepta conexiones ("healthy"); lo usa depends_on.
+    # $$ escapa el $ para que la variable la resuelva el contenedor y no Compose.
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 3s
       retries: 10
 
-  # Segunda base intercambiable (perfil mysql de la app): solo arranca con --profile mysql
+  # ---------------------------------------------------------------------------------------------------
+  #  MySQL: segunda base intercambiable (perfil mysql de la app)
+  # ---------------------------------------------------------------------------------------------------
   mysql:
     image: mysql:8.4
+    # Perfil de Compose: este servicio solo arranca si se pide con --profile mysql
     profiles: ["mysql"]
     environment:
       MYSQL_DATABASE: ${DB_NAME:-loan_origination}
       MYSQL_USER: ${DB_USERNAME:-loan_app}
       MYSQL_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en .env}
       MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en .env}
+    # 3307 en tu equipo, para no chocar con un MySQL instalado localmente en el 3306
     ports:
       - "127.0.0.1:${MYSQL_PORT:-3307}:3306"
     volumes:
@@ -42,7 +79,13 @@ services:
       timeout: 3s
       retries: 20
 
-  # Kafka en modo KRaft (sin Zookeeper). La app publica en localhost:9092
+  # ---------------------------------------------------------------------------------------------------
+  #  Kafka en modo KRaft (sin Zookeeper): un solo nodo que es broker y controller a la vez
+  # ---------------------------------------------------------------------------------------------------
+  #  Tiene dos "puertas" (listeners) porque lo usan clientes desde dos lugares:
+  #    INTERNAL kafka:29092    → otros contenedores (la API en contenedor, Kafka UI)
+  #    EXTERNAL localhost:9092 → la API corriendo con ./mvnw en tu equipo
+  #  Sin volumen: al recrear el contenedor se pierden los mensajes (suficiente en desarrollo).
   kafka:
     image: apache/kafka:3.9.0
     environment:
@@ -54,19 +97,23 @@ services:
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
       KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      # Un solo nodo: los tópicos internos no pueden tener más de una réplica
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
     ports:
       - "127.0.0.1:9092:9092"
+    # "healthy" cuando el broker responde; la API en contenedor espera este estado antes de arrancar
     healthcheck:
       test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server kafka:29092 > /dev/null 2>&1"]
       interval: 10s
       timeout: 10s
       retries: 12
 
-  # Consola web para ver los tópicos y mensajes: http://localhost:7086
+  # ---------------------------------------------------------------------------------------------------
+  #  Kafka UI: consola web para ver tópicos y mensajes en http://localhost:7086
+  # ---------------------------------------------------------------------------------------------------
   kafka-ui:
     image: provectuslabs/kafka-ui:v0.7.2
     environment:
@@ -74,19 +121,29 @@ services:
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
     ports:
       - "127.0.0.1:7086:8080"
+    # Arranca después del contenedor de Kafka (sin esperar a que esté "healthy")
     depends_on:
       - kafka
 
-  # API (Spring Boot). Una sola imagen para los tres perfiles; dentro de la red de Docker los
-  # servicios se llaman por su nombre (postgres, mysql, kafka), no por localhost.
+  # ---------------------------------------------------------------------------------------------------
+  #  API (Spring Boot): se construye con el Dockerfile de esta carpeta
+  # ---------------------------------------------------------------------------------------------------
+  #  Una sola imagen para los tres perfiles. Dentro de la red de Docker los servicios se llaman por su
+  #  nombre (postgres, mysql, kafka), no por localhost: localhost sería el propio contenedor de la API.
   app:
+    # build: construir la imagen con el Dockerfile de esta carpeta si no existe (o con --build)
     build: .
+    # image: nombre y tag de la imagen construida (aparece en docker image ls)
     image: loan-origination-system:local
+    # Solo arranca con --profile app; así "docker compose up -d" sigue levantando solo la infraestructura
     profiles: ["app"]
+    # Variables que recibe la app al arrancar; Spring las usa en application*.properties
     environment:
+      # El perfil de Spring se elige aquí, al crear el contenedor: postgres | mysql | memory
       SPRING_PROFILES_ACTIVE: ${APP_PROFILE:-postgres}
       TZ: America/Bogota            # hora de los logs; los datos se guardan en UTC
       KAFKA_ENABLED: ${KAFKA_ENABLED:-true}
+      # Puertos internos de la red de Docker, no los publicados en tu equipo
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       DB_HOST: postgres
       DB_PORT: 5432
@@ -95,9 +152,11 @@ services:
       DB_NAME: ${DB_NAME:-loan_origination}
       DB_USERNAME: ${DB_USERNAME:-loan_app}
       DB_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en .env}
+    # Mismo puerto que ./mvnw: no corras los dos a la vez, o cambia APP_PORT en .env
     ports:
       - "127.0.0.1:${APP_PORT:-8085}:8085"
-    # Opcionales: la app espera a cada servicio solo si está levantado (con memory no necesita base)
+    # Orden de arranque: espera a que cada servicio esté "healthy". required: false = solo si ese
+    # servicio está levantado (con memory no se necesita base, y mysql solo existe con --profile mysql)
     depends_on:
       postgres:
         condition: service_healthy
@@ -109,6 +168,10 @@ services:
         condition: service_healthy
         required: false
 
+# -----------------------------------------------------------------------------------------------------
+#  Volúmenes con nombre: almacenamiento que administra Docker, independiente de los contenedores.
+#  Se listan con "docker volume ls" y solo se borran con "docker compose down -v".
+# -----------------------------------------------------------------------------------------------------
 volumes:
   postgres-data:
   mysql-data:
