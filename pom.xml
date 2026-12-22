@@ -5,12 +5,12 @@
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
-		<version>4.1.2</version>
+		<version>4.1.4</version>
 		<relativePath/> <!-- lookup parent from repository -->
 	</parent>
 	<groupId>com.co.bank.credit</groupId>
 	<artifactId>loan-origination-system</artifactId>
-	<version>0.0.1-SNAPSHOT</version>
+	<version>1.0.0</version>
 	<name>loan-origination-system</name>
 	<description>Loan Origination System - Hexagonal Architecture</description>
 	<properties>
@@ -18,6 +18,11 @@
 		<archunit.version>1.5.1</archunit.version>
 		<springdoc.version>3.2.1</springdoc.version>
 		<jacoco.version>0.8.15</jacoco.version>
+		<!-- Versiones corregidas de librerías de compresión que trae kafka-clients (las detectó Trivy en el CI) -->
+		<snappy-java.version>1.1.10.12</snappy-java.version>
+		<lz4-java.version>1.11.4</lz4-java.version>
+		<resilience4j.version>2.4.0</resilience4j.version>
+		<wiremock.version>3.13.3</wiremock.version>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -39,6 +44,27 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-actuator</artifactId>
+		</dependency>
+		<!-- Cliente HTTP (RestClient) para la central de riesgo REST -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-restclient</artifactId>
+		</dependency>
+		<!-- Resiliencia de la llamada a la central: reintentos y circuit breaker, con métricas y health en Actuator -->
+		<dependency>
+			<groupId>io.github.resilience4j</groupId>
+			<artifactId>resilience4j-spring-boot4</artifactId>
+			<version>${resilience4j.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>io.github.resilience4j</groupId>
+			<artifactId>resilience4j-circuitbreaker</artifactId>
+			<version>${resilience4j.version}</version>
+		</dependency>
+		<dependency>
+			<groupId>io.github.resilience4j</groupId>
+			<artifactId>resilience4j-retry</artifactId>
+			<version>${resilience4j.version}</version>
 		</dependency>
 		<dependency>
 			<groupId>org.postgresql</groupId>
@@ -97,7 +123,30 @@
 			<version>${archunit.version}</version>
 			<scope>test</scope>
 		</dependency>
+		<!-- Servidor HTTP falso para probar el adaptador REST de la central de riesgo -->
+		<dependency>
+			<groupId>org.wiremock</groupId>
+			<artifactId>wiremock-standalone</artifactId>
+			<version>${wiremock.version}</version>
+			<scope>test</scope>
+		</dependency>
 	</dependencies>
+
+	<!-- Fija versiones de dependencias transitivas sin declararlas como dependencias directas -->
+	<dependencyManagement>
+		<dependencies>
+			<dependency>
+				<groupId>org.xerial.snappy</groupId>
+				<artifactId>snappy-java</artifactId>
+				<version>${snappy-java.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>at.yawk.lz4</groupId>
+				<artifactId>lz4-java</artifactId>
+				<version>${lz4-java.version}</version>
+			</dependency>
+		</dependencies>
+	</dependencyManagement>
 
 	<build>
 		<plugins>

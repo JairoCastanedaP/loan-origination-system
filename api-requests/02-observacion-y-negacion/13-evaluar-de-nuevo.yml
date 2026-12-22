@@ -8,6 +8,15 @@ http:
   url: "{{BASE_URL}}/loan-applications/{{LOAN_ID}}/risk-assessment"
   auth: inherit
 
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.data.recommendation
+      operator: eq
+      value: '"REJECT"'
+
 settings:
   encodeUrl: true
   timeout: 0

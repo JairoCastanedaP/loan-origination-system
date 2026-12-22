@@ -8,7 +8,9 @@ loan-origination-system,com.co.bank.credit.loan_origination_system.shared.domain
 loan-origination-system,com.co.bank.credit.loan_origination_system.shared.domain.model,PersonNameRules,0,31,0,0,0,8,0,2,0,2
 loan-origination-system,com.co.bank.credit.loan_origination_system.shared.domain.model,PhoneNumber,22,61,3,5,4,15,5,7,3,5
 loan-origination-system,com.co.bank.credit.loan_origination_system.loanapplication.application.exception,PaymentPlanNotFoundException,0,5,0,0,0,2,0,1,0,1
+loan-origination-system,com.co.bank.credit.loan_origination_system.loanapplication.application.exception,RiskBureauUnavailableException,0,5,0,0,0,2,0,1,0,1
 loan-origination-system,com.co.bank.credit.loan_origination_system.loanapplication.application.exception,LoanApplicationNotFoundException,0,5,0,0,0,2,0,1,0,1
+loan-origination-system,com.co.bank.credit.loan_origination_system.loanapplication.application.exception,CreditHistoryNotFoundException,0,5,0,0,0,2,0,1,0,1
 loan-origination-system,com.co.bank.credit.loan_origination_system.loanapplication.domain.event,LoanApplicationApproved,0,26,0,0,0,2,0,2,0,2
 loan-origination-system,com.co.bank.credit.loan_origination_system.loanapplication.domain.event,LoanApplicationStatusChanged,0,23,0,0,0,2,0,2,0,2
 loan-origination-system,com.co.bank.credit.loan_origination_system.loanapplication.domain.event,LoanApplicationDisbursed,0,20,0,0,0,2,0,2,0,2
@@ -81,6 +83,7 @@ loan-origination-system,com.co.bank.credit.loan_origination_system.notification.
 loan-origination-system,com.co.bank.credit.loan_origination_system.creditproduct.application.service,CreateCreditProductService,0,25,0,0,0,7,0,2,0,2
 loan-origination-system,com.co.bank.credit.loan_origination_system.creditproduct.application.service,FindCreditProductByIdService,0,30,0,0,0,6,0,3,0,3
 loan-origination-system,com.co.bank.credit.loan_origination_system.shared.application.exception,ResourceNotFoundException,0,7,0,0,0,2,0,1,0,1
+loan-origination-system,com.co.bank.credit.loan_origination_system.shared.application.exception,ServiceUnavailableException,0,10,0,0,0,4,0,2,0,2
 loan-origination-system,com.co.bank.credit.loan_origination_system.shared.application.exception,InvalidCommandException,0,4,0,0,0,2,0,1,0,1
 loan-origination-system,com.co.bank.credit.loan_origination_system.shared.application.exception,ApplicationException,0,4,0,0,0,2,0,1,0,1
 loan-origination-system,com.co.bank.credit.loan_origination_system.shared.application.exception,ResourceAlreadyExistsException,0,7,0,0,0,2,0,1,0,1

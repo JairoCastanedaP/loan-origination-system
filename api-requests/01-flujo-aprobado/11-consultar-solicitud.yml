@@ -8,6 +8,15 @@ http:
   url: "{{BASE_URL}}/loan-applications/{{LOAN_ID}}"
   auth: inherit
 
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.data.status
+      operator: eq
+      value: '"DISBURSED"'
+
 docs: |-
   Detalle completo: requisitos, evaluación, decisión, plan y desembolso.
 

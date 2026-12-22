@@ -1,0 +1,44 @@
+# =====================================================================================================
+#  CodeQL: análisis estático de seguridad del código Java (SAST)
+# =====================================================================================================
+#  Busca patrones de vulnerabilidades en el código fuente (inyección, deserialización insegura, rutas
+#  manipulables, etc.). Los hallazgos aparecen en la pestaña Security → Code scanning del repositorio.
+#  Corre en cada push y pull request a main/develop y una vez por semana, para detectar reglas nuevas
+#  aunque el código no cambie.
+# =====================================================================================================
+name: CodeQL
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+  schedule:
+    - cron: "0 6 * * 1"         # lunes 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: Analizar Java
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write    # publicar los resultados
+    steps:
+      - uses: actions/checkout@v7
+
+      # build-mode none: CodeQL analiza el código sin compilarlo, así no depende de la versión de Java
+      - name: Inicializar CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: java-kotlin
+          build-mode: none
+          queries: security-extended
+
+      - name: Analizar
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: "/language:java-kotlin"

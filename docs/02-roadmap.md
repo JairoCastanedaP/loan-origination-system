@@ -26,13 +26,13 @@ Este roadmap muestra cómo evoluciona el Loan Origination System, fase por fase.
 | 06 | architecture/06-persistence-adapters | PostgreSQL con Spring Data JPA, perfiles `postgres`/`memory`, seguimiento (RF-19) y estadísticas (RF-22) | ✅ |
 | 07 | architecture/07-integrations | Eventos de la solicitud a Kafka, consumidor de notificaciones y job de vencimiento | ✅ |
 | 08 | architecture/08-rubric-alignment | Ajustes a la rúbrica: decorador transaccional, consumidor idempotente, contract test, JaCoCo, Actuator y CI | ✅ |
-| 09 | — | Central de riesgo REST, CSV e imagen Docker de la app | ⏳ |
+| 09 | architecture/09-integrations-packaging | Imagen Docker de la app, CI/CD, central de riesgo REST con Resilience4j y release v1.0.0 | ✅ |
 
 ## 4. Detalle de las fases
 
 ### 00 — Proyecto base
 
-- Proyecto generado con Spring Initializr: Maven, Java 25, Spring Boot 4.1.2, `groupId` `com.co.bank.credit`, `artifactId` `loan-origination-system`.
+- Proyecto generado con Spring Initializr: Maven, Java 25, Spring Boot 4.1.2 (luego 4.1.4, en la fase 09), `groupId` `com.co.bank.credit`, `artifactId` `loan-origination-system`.
 - Dependencias mínimas: Spring Web MVC y Validation. Cada dependencia de infraestructura entra en la fase que la usa.
 - Paquete base `com.co.bank.credit.loan_origination_system` con las carpetas `domain`, `application` e `infrastructure` (reorganizado por módulo en la fase 02b).
 - Documentos `01-analisis-de-requerimientos.md` y `02-roadmap.md`.
@@ -235,6 +235,70 @@ Sigue el diseño de la clase 09 del curso (*Kafka Adapter*).
   - Incluye una vista detallada del hexágono: puertos en las aristas, adaptadores reales y dobles de prueba (en línea punteada) en cada sector, y los sistemas externos (cliente, Kafka, PostgreSQL o MySQL).
   - Cubre MySQL como segundo motor y el argumento de un adaptador por tecnología. El guion de cada diapositiva está en las notas del orador.
 
-### 09
+### 09 — Integraciones y empaquetado
 
-Se detalla al iniciar la fase.
+Rama `architecture/09-integrations-packaging`. Se planeó en cuatro partes, cada una con su commit; las tres primeras forman la **v1.0.0**.
+
+**1. Imagen Docker de la app (RNF-09)** ✅
+
+- `Dockerfile` multi-stage:
+  - Compila con `eclipse-temurin:25-jdk`, con caché de Maven, y corre con `eclipse-temurin:25-jre-alpine`.
+  - Usa las capas de Spring Boot (`jarmode=tools extract --layers`): al cambiar el código solo se reconstruye la capa de la aplicación.
+  - Corre con un usuario sin privilegios, ajusta la memoria de la JVM al contenedor y tiene `HEALTHCHECK` contra `/actuator/health`.
+  - Las pruebas no corren dentro de la imagen; las ejecuta el pipeline antes.
+- `.dockerignore`: `.env` nunca entra a la imagen; las credenciales llegan como variables de entorno.
+- Servicio `app` en `docker-compose.yml`, con el perfil de Compose `app`: `docker compose --profile app up -d` levanta la API con PostgreSQL y Kafka.
+  - **Una imagen, tres perfiles:** `APP_PROFILE=postgres | mysql | memory` elige el perfil de Spring al arrancar, sin reconstruir.
+  - Dependencias opcionales (`required: false`): la API espera a PostgreSQL, MySQL o Kafka solo si están levantados.
+  - Kafka tiene healthcheck, para que la API no arranque antes que el broker.
+- Verificación: con la misma imagen se ejecutó la colección completa de Bruno (41 peticiones) con los perfiles `postgres`, `mysql` y `memory`, con las respuestas esperadas.
+
+- Después, el `Dockerfile`, el `.dockerignore` y el `docker-compose.yml` se documentaron paso a paso (qué hace cada instrucción y por qué).
+
+**2. Pipeline CI/CD** ✅
+
+- `.github/workflows/ci.yml` en cinco etapas encadenadas:
+  1. **Build y pruebas:** `./mvnw clean verify` con todas las pruebas y la cobertura de JaCoCo; publica los reportes y guarda el jar.
+  2. **Imagen y escaneo:** construye la imagen una sola vez (Buildx con caché de GitHub) y la escanea con **Trivy**. El reporte completo va a la pestaña *Security* (SARIF) y el job falla si hay vulnerabilidades HIGH o CRITICAL que ya tengan corrección.
+  3. **E2E:** matriz con los perfiles `postgres`, `mysql` y `memory`. Cada uno carga la imagen construida, levanta el entorno con `docker compose ... --wait` y ejecuta la colección de Bruno con su CLI. Publica el resultado en JUnit y HTML.
+  4. **Publicación:** en `main` y en tags `v*` sube a **GitHub Container Registry** la misma imagen, sin reconstruirla, con los tags que calcula `docker/metadata-action`. Usa el `GITHUB_TOKEN`, sin secretos extra.
+  5. **Release:** en tags `v*` crea el **GitHub Release** con el jar y notas generadas desde los commits.
+- Permisos mínimos por job, `concurrency` para cancelar ejecuciones viejas de la misma rama y actions de terceros fijadas por SHA (Dependabot las actualiza).
+- `.github/workflows/codeql.yml`: **CodeQL** con las consultas `security-extended` en cada push y PR a `main`/`develop` y cada lunes.
+- `.github/dependabot.yml`: PRs semanales hacia `develop` para Maven (parches y menores agrupados), el `Dockerfile`, `docker-compose.yml` y las actions.
+- **Aserciones en la colección de Bruno:** las 41 peticiones validan el código HTTP esperado y, en las clave, la recomendación (`APPROVE`, `REJECT`) o la regla (`RN-01`, `RN-02`, `RN-09a`): 48 aserciones. La petición de salud ya no tiene el puerto fijo (variable `HOST_URL`).
+- **Lo que encontró el escaneo** y se corrigió antes de activar la compuerta (19 hallazgos HIGH/CRITICAL corregibles → 0):
+  - Tomcat 11.0.27 (una CRITICAL): Spring Boot 4.1.2 → **4.1.4**, que trae Tomcat 11.0.30. Las 421 pruebas siguen pasando.
+  - `snappy-java` y `lz4-java`, que llegan con `kafka-clients`: versiones corregidas en `dependencyManagement` del `pom.xml`.
+  - Paquetes de Alpine (openssl, busybox): `apk upgrade --no-cache` en la etapa final del `Dockerfile` (la imagen pasa de 475 a 489 MB).
+- Verificación local: `actionlint` sin errores y el job E2E ensayado con los mismos comandos en los tres perfiles: 41/41 peticiones y 48/48 aserciones en cada uno.
+
+**3. Central de riesgo REST con Resilience4j** ✅
+
+- **Central simulada como servicio real:** contenedor `risk-bureau` (WireMock 3.13) en `docker-compose.yml`, con los stubs de `risk-bureau-stub/mappings`:
+  - `GET /scores/{documento}` responde el score calculado con plantillas: los tres últimos dígitos del documento, igual que el adaptador simulado.
+  - Un documento sin tres dígitos finales responde 404 (sin historial).
+- **`RestRiskBureauAdapter`**, segundo adaptador del `RiskBureauPort`, con `RestClient`:
+  - Timeouts de conexión (1 s) y de lectura (2 s).
+  - **Retry** de Resilience4j: hasta 3 intentos con espera exponencial, solo ante fallas transitorias (sin conexión, timeout, 5xx).
+  - **Circuit breaker**: con 50 % de fallos en los últimos 10 intentos (mínimo 5) se abre 30 s y responde sin llamar; luego deja pasar 2 llamadas de prueba.
+  - Hacia la aplicación solo salen excepciones del puerto: `RiskBureauUnavailableException` (503, `RISK_BUREAU_UNAVAILABLE`) y `CreditHistoryNotFoundException` (404). El caso de uso no sabe que hay HTTP.
+  - `ServiceUnavailableException` en `shared` permite al manejador global responder 503 sin depender del módulo de solicitudes (regla de ArchUnit).
+- **Plug & Play:** `app.risk-bureau.mode` (`RISK_BUREAU_MODE`) elige `simulated` o `rest` en `RiskBureauConfig`. Con `./mvnw` el modo por defecto es `simulated`; la API en contenedor usa `rest`.
+- **Observabilidad:** el estado del circuito aparece en `/actuator/health` sin marcar la app como caída, y además en `/actuator/circuitbreakers`, `/actuator/retries` y en las métricas.
+- **Pruebas** (17 nuevas, 438 en total):
+  - `RiskBureauPortContractTest`: la misma suite contra el adaptador simulado y contra el REST con WireMock cargando los stubs de `risk-bureau-stub` (prueba también la central simulada).
+  - `RestRiskBureauAdapterResilienceTest`, con la configuración real de Resilience4j: reintento hasta recuperarse, 3 intentos y 503, timeout de lectura, 404 sin reintento ni falla registrada, y circuito abierto que rechaza sin llamar.
+  - `RiskBureauUnavailableApiTest`: con la central caída, la API responde 503 y la solicitud no cambia de estado.
+- **CI:** el E2E de los perfiles `postgres` y `mysql` usa la central REST; `memory` usa la simulada.
+
+**4. CSV (RF-23 y RF-24)** — pasa a una versión posterior
+
+- Carga de productos desde CSV y exportación de estadísticas. Son requisitos *Could* del análisis y no los exige la rúbrica; se dejan fuera de la v1.0.0 para cerrar la entrega con el pipeline completo.
+
+**Cierre: versión 1.0.0**
+
+- `pom.xml` en `1.0.0`; `/actuator/info` muestra la versión (`info.app.version=@project.version@`).
+- Fusión de la fase en `develop` y en `main`. El push a `main` ejecuta el pipeline completo y publica la imagen en GHCR (`latest` y `sha-…`).
+- El tag `v1.0.0` publica la imagen `1.0.0` y crea el GitHub Release con el jar y las notas.
+- README: insignia de versión enlazada a los releases.

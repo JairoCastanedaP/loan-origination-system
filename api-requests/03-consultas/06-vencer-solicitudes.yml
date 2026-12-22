@@ -8,6 +8,12 @@ http:
   url: "{{BASE_URL}}/loan-applications/expirations"
   auth: inherit
 
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+
 docs: |-
   RF-13. Lo hace el job cada hora; esta petición lo ejecuta a mano.
 

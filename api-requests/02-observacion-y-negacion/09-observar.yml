@@ -14,6 +14,12 @@ http:
       }
   auth: inherit
 
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "204"
+
 docs: |-
   RF-11. Pasa a OBSERVED; el cliente tiene 5 días para subsanar (RN-08).
 

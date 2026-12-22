@@ -33,6 +33,10 @@ runtime:
         if (res.getStatus() === 201) {
           bru.setVar("CUSTOMER_ID", body.data.id);
         }
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "201"
 
 docs: |-
   RF-01. Guarda el id del cliente en CUSTOMER_ID para las siguientes peticiones.

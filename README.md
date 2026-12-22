@@ -7,18 +7,19 @@
 Gestiona la solicitud de crédito desde la radicación hasta el desembolso: requisitos, pago del estudio, evaluación de riesgo, observaciones y subsanación, decisión del analista o del comité, plan de pagos y encuesta de satisfacción.
 
 ![Java](https://img.shields.io/badge/Java-25-ED8B00?logo=openjdk&logoColor=white)
-![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.1.2-6DB33F?logo=springboot&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.1.4-6DB33F?logo=springboot&logoColor=white)
 ![Maven](https://img.shields.io/badge/Maven-3.10.1-C71A36?logo=apachemaven&logoColor=white)
 ![JUnit](https://img.shields.io/badge/JUnit-6-25A162?logo=junit5&logoColor=white)
 ![ArchUnit](https://img.shields.io/badge/ArchUnit-1.5.1-blue)
-[![CI](https://github.com/JairoCastanedaP/loan-origination-system/actions/workflows/ci.yml/badge.svg)](https://github.com/JairoCastanedaP/loan-origination-system/actions/workflows/ci.yml)
-![Pruebas](https://img.shields.io/badge/pruebas-421%20pasando-brightgreen)
+[![CI/CD](https://github.com/JairoCastanedaP/loan-origination-system/actions/workflows/ci.yml/badge.svg)](https://github.com/JairoCastanedaP/loan-origination-system/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/JairoCastanedaP/loan-origination-system/actions/workflows/codeql.yml/badge.svg)](https://github.com/JairoCastanedaP/loan-origination-system/actions/workflows/codeql.yml)
+![Pruebas](https://img.shields.io/badge/pruebas-438%20pasando-brightgreen)
 ![Cobertura](https://img.shields.io/badge/cobertura%20domain%2Bapplication-94%25-brightgreen)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
 ![MySQL](https://img.shields.io/badge/MySQL-8.4-4479A1?logo=mysql&logoColor=white)
 ![Kafka](https://img.shields.io/badge/Kafka-3.9-231F20?logo=apachekafka&logoColor=white)
 ![OpenAPI](https://img.shields.io/badge/OpenAPI-Swagger%20UI-85EA2D?logo=swagger&logoColor=black)
-![Estado](https://img.shields.io/badge/estado-en%20construcci%C3%B3n-yellow)
+[![Release](https://img.shields.io/github/v/release/JairoCastanedaP/loan-origination-system?label=versi%C3%B3n)](https://github.com/JairoCastanedaP/loan-origination-system/releases)
 
 </div>
 
@@ -41,9 +42,9 @@ Proyecto final del curso **Hexagonal Architecture with Java & Spring** (Galaxy T
 | 06 | `architecture/06-persistence-adapters` | PostgreSQL (JPA), seguimiento de estados y estadísticas | ✅ |
 | 07 | `architecture/07-integrations` | Eventos a Kafka, notificaciones y job de vencimiento | ✅ |
 | 08 | `architecture/08-rubric-alignment` | Rúbrica: transacciones con decorador, consumidor idempotente, contract test con Testcontainers, JaCoCo, Actuator, CI y MySQL como segunda base | ✅ |
-| 09 | — | Central de riesgo REST, CSV e imagen Docker de la app | ⏳ |
+| 09 | `architecture/09-integrations-packaging` | Imagen Docker de la app, CI/CD con publicación en GHCR, central de riesgo REST con Resilience4j y release **v1.0.0** | ✅ |
 
-El detalle de cada fase está en el [roadmap](docs/02-roadmap.md).
+El detalle de cada fase está en el [roadmap](docs/02-roadmap.md). La carga y exportación en CSV (RF-23 y RF-24, prioridad *Could*) quedan para una versión posterior.
 
 ## 🔄 Flujo del crédito
 
@@ -119,7 +120,7 @@ flowchart LR
     end
     subgraph OUT["Adaptadores de salida"]
         SQL[("PostgreSQL")]
-        RISK["Central de riesgo"]
+        RISK["Central de riesgo<br/>REST + Resilience4j"]
         MQ["Kafka"]
     end
     REST --> PIN
@@ -195,14 +196,15 @@ Cada módulo se divide en `domain`, `application` e `infrastructure`. Las prueba
 | Componente | Tecnología |
 |---|---|
 | Lenguaje | Java 25 |
-| Framework | Spring Boot 4.1.2 |
+| Framework | Spring Boot 4.1.4 |
 | Build | Maven 3.10.1 (wrapper incluido) |
 | API | Spring Web MVC, Jakarta Validation, springdoc-openapi 3.2.1 (Swagger UI) |
 | Pruebas | JUnit 6, AssertJ, Mockito, MockMvc, Testcontainers, ArchUnit 1.5.1, JaCoCo 0.8.15 |
-| Observabilidad y CI | Spring Boot Actuator, GitHub Actions |
+| Observabilidad | Spring Boot Actuator |
+| CI/CD y seguridad | GitHub Actions, GitHub Container Registry, Trivy, CodeQL, Dependabot, Bruno CLI |
 | Persistencia | Spring Data JPA, Hibernate, PostgreSQL 16 o MySQL 8.4 (por perfil) |
 | Mensajería | Spring for Apache Kafka, Kafka 3.9 (KRaft) y Kafka UI |
-| Infraestructura local | Docker Compose |
+| Contenedores | Docker (imagen multi-stage de la API) y Docker Compose |
 
 ## ▶️ Cómo ejecutar
 
@@ -214,7 +216,7 @@ Requisitos: JDK 25 y Docker.
 cp .env.example .env
 ```
 
-**2. Levantar PostgreSQL, Kafka y Kafka UI** (puertos 5434, 9092 y 7086):
+**2. Levantar PostgreSQL, Kafka, Kafka UI y la central de riesgo simulada** (puertos 5434, 9092, 7086 y 8089):
 
 ```bash
 docker compose up -d
@@ -233,11 +235,47 @@ La documentación interactiva queda en [`http://localhost:8085/swagger-ui.html`]
 | Libre inversión (24% E.A., 1M a 100M, 12 a 60 meses) | `11111111-1111-4111-8111-111111111111` |
 | Vehículo (19,5% E.A., 5M a 150M, 12 a 72 meses) | `22222222-2222-4222-8222-222222222222` |
 
+**Alternativa: todo en contenedores.** La API también corre como contenedor; un solo comando levanta la API, PostgreSQL y Kafka (la imagen se construye la primera vez):
+
+```bash
+docker compose --profile app up -d
+```
+
+El perfil se elige al arrancar, sin reconstruir la imagen (`postgres` por defecto):
+
+```bash
+APP_PROFILE=memory docker compose --profile app up -d app
+```
+
+```bash
+APP_PROFILE=mysql docker compose --profile app --profile mysql up -d
+```
+
+También se puede fijar en `.env` con `APP_PROFILE=...`. Antes de usar el contenedor, detén la API que corre con `./mvnw`, porque las dos usan el puerto 8085 (o cambia `APP_PORT`).
+
 En [Kafka UI](http://localhost:7086) se ven los mensajes del tópico `loan-application-events`: cada cambio de la solicitud se publica ahí, y el consumidor de notificaciones escribe en el log el aviso al cliente (RF-20). El job de vencimiento (RF-13) corre cada hora.
 
-La central de riesgo está simulada: el score son los tres últimos dígitos del documento. Por ejemplo, CC `1020304750` da 750 y CC `1020304450` da 450, que recibe recomendación de negar.
+La central de riesgo está simulada: el score son los tres últimos dígitos del documento. Por ejemplo, CC `1020304750` da 750 y CC `1020304450` da 450, que recibe recomendación de negar. Hay dos adaptadores, que se eligen con `RISK_BUREAU_MODE`:
 
-**Colección de peticiones.** La carpeta [`api-requests/`](api-requests) tiene el flujo listo para ejecutar con [Bruno](https://www.usebruno.com), un cliente de APIs de código abierto. En Bruno: *Open Collection* → elegir la carpeta `api-requests`. Las peticiones de cada carpeta se ejecutan en orden y guardan solas los ids que necesitan las siguientes.
+| Modo | Adaptador | Cuándo |
+|---|---|---|
+| `simulated` | En proceso, sin red | Por defecto con `./mvnw` |
+| `rest` | `GET /scores/{documento}` contra el contenedor `risk-bureau` (WireMock, [`risk-bureau-stub/`](risk-bureau-stub)), con timeouts, reintentos y circuit breaker de **Resilience4j** | Por defecto en la API en contenedor; con `./mvnw`: `RISK_BUREAU_MODE=rest ./mvnw spring-boot:run` |
+
+<details>
+<summary><b>🛡️ Probar la resiliencia de la central de riesgo</b></summary>
+
+Con la API en modo `rest`:
+
+1. Consultar la central directamente: `curl localhost:8089/scores/1020304750` → `{"score": 750, ...}`.
+2. Apagarla: `docker compose stop risk-bureau`.
+3. Evaluar el riesgo de una solicitud: la API reintenta 3 veces (200 ms y 400 ms de espera) y responde **503** con `code: RISK_BUREAU_UNAVAILABLE`. La solicitud sigue en estudio.
+4. Repetir: con el 50 % de fallos en los últimos intentos, el **circuit breaker** se abre y la API responde 503 de inmediato, sin llamar a la central. Se ve en `/actuator/health` (`circuitBreakers.riskBureau: CIRCUIT_OPEN`) y en `/actuator/circuitbreakers`.
+5. Encenderla: `docker compose start risk-bureau`. A los 30 s el circuito deja pasar llamadas de prueba y, si funcionan, se cierra.
+
+</details>
+
+**Colección de peticiones.** La carpeta [`api-requests/`](api-requests) tiene el flujo listo para ejecutar con [Bruno](https://www.usebruno.com), un cliente de APIs de código abierto. En Bruno: *Open Collection* → elegir la carpeta `api-requests`. Las peticiones de cada carpeta se ejecutan en orden y guardan solas los ids que necesitan las siguientes. Cada petición tiene aserciones (código HTTP esperado y, en las clave, la recomendación o la regla de negocio), así que la colección también sirve como prueba de punta a punta: el pipeline la ejecuta con la CLI de Bruno (`npx @usebruno/cli run -r` dentro de `api-requests`).
 
 | Carpeta | Qué muestra |
 |---|---|
@@ -252,7 +290,7 @@ La central de riesgo está simulada: el score son los tres últimos dígitos del
 ./mvnw clean verify
 ```
 
-Ejecuta las 421 pruebas y verifica que la cobertura de domain y application sea de al menos 70 % (hoy 94 %). El contract test con PostgreSQL y MySQL usa Testcontainers, así que Docker debe estar encendido. Reportes: [`docs/reports/test-report.md`](docs/reports/test-report.md) y [`docs/reports/coverage/index.html`](docs/reports/coverage/index.html).
+Ejecuta las 438 pruebas y verifica que la cobertura de domain y application sea de al menos 70 % (hoy 94 %). El contract test con PostgreSQL y MySQL usa Testcontainers, así que Docker debe estar encendido. Reportes: [`docs/reports/test-report.md`](docs/reports/test-report.md) y [`docs/reports/coverage/index.html`](docs/reports/coverage/index.html).
 
 <details>
 <summary><b>Otras opciones</b></summary>
@@ -262,6 +300,7 @@ Ejecuta las 421 pruebas y verifica que la cobertura de domain y application sea 
 - Con MySQL en lugar de PostgreSQL (puerto 3307): `docker compose --profile mysql up -d` y luego `./mvnw spring-boot:run -Dspring-boot.run.profiles=mysql`
 - Otro puerto: `SERVER_PORT=9090 ./mvnw spring-boot:run`
 - Empezar con la base de datos vacía: `docker compose down -v` y luego `docker compose up -d`
+- Construir solo la imagen: `docker build -t loan-origination-system .`
 
 </details>
 
@@ -296,9 +335,9 @@ Ejecuta las 421 pruebas y verifica que la cobertura de domain y application sea 
 | GET | `/api/v1/loan-applications/{id}/notifications` | Notificaciones enviadas al cliente (RF-20) |
 | GET | `/api/v1/statistics` | Consultar estadísticas (RF-22) |
 
-Errores: 400 datos inválidos, 404 no encontrado, 409 duplicado y 422 regla de negocio incumplida, con el código de la regla en `code`.
+Errores: 400 datos inválidos, 404 no encontrado, 409 duplicado, 422 regla de negocio incumplida (con el código de la regla en `code`) y 503 servicio externo no disponible (`RISK_BUREAU_UNAVAILABLE`).
 
-Monitoreo (Actuator): `GET /actuator/health` (app y PostgreSQL), `/actuator/info` y `/actuator/metrics`.
+Monitoreo (Actuator): `GET /actuator/health` (app, base de datos, Kafka y el circuit breaker de la central), `/actuator/info`, `/actuator/metrics`, `/actuator/circuitbreakers` y `/actuator/retries`.
 
 **Tópicos de Kafka**
 
@@ -309,6 +348,48 @@ Monitoreo (Actuator): `GET /actuator/health` (app y PostgreSQL), `/actuator/info
 
 </details>
 
+## 🚀 CI/CD
+
+Cada push o pull request ejecuta el pipeline de [`.github/workflows/ci.yml`](.github/workflows/ci.yml). La imagen se construye **una sola vez**; lo que se publica es exactamente lo que pasó el escaneo y las pruebas de punta a punta.
+
+```mermaid
+flowchart LR
+    A[Push o PR] --> B[Build y pruebas<br/>438 pruebas · JaCoCo ≥ 70 %]
+    B --> C[Imagen Docker<br/>construida una vez]
+    C --> D[Trivy<br/>HIGH/CRITICAL corregibles = falla]
+    D --> E1[E2E postgres]
+    D --> E2[E2E mysql]
+    D --> E3[E2E memory]
+    E1 & E2 & E3 --> F{main o tag v*}
+    F -->|sí| G[Publicar en GHCR]
+    G -->|tag v*| H[GitHub Release<br/>jar + notas]
+```
+
+| Etapa | Qué hace | Cuándo |
+|---|---|---|
+| Build y pruebas | `./mvnw clean verify`: unitarias, ArchUnit, contract tests con Testcontainers (PostgreSQL y MySQL) y cobertura | Siempre |
+| Imagen y escaneo | Construye el `Dockerfile` con caché y la escanea con **Trivy**; los hallazgos van a la pestaña *Security* | Siempre |
+| E2E | Levanta la imagen con `docker compose` en los perfiles `postgres`, `mysql` y `memory` (en paralelo) y ejecuta la colección de Bruno: 41 peticiones, 48 aserciones | Siempre |
+| Publicación | Sube la imagen a `ghcr.io/jairocastanedap/loan-origination-system` (`latest` y `sha-…`; en un tag, también `1.2.3` y `1.2`) | Push a `main` y tags `v*` |
+| Release | Crea el GitHub Release con el jar y las notas generadas desde los commits | Tags `v*` |
+
+Además:
+- **CodeQL** ([`codeql.yml`](.github/workflows/codeql.yml)) analiza el código Java en cada push y PR a `main`/`develop` y cada lunes.
+- **Dependabot** ([`dependabot.yml`](.github/dependabot.yml)) abre cada semana PRs hacia `develop` con las versiones nuevas de Maven, de las imágenes de Docker y de las actions.
+
+Publicar una versión:
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+Usar la imagen publicada, sin compilar nada:
+
+```bash
+docker pull ghcr.io/jairocastanedap/loan-origination-system:latest
+```
+
 ## ✅ Cumplimiento de la rúbrica
 
 | Criterio | Dónde está |
@@ -317,21 +398,23 @@ Monitoreo (Actuator): `GET /actuator/health` (app y PostgreSQL), `/actuator/info
 | **Ports** (2) | Un `XxxUseCase` (`@FunctionalInterface`) por caso de uso con su `Command`/`Query`; puertos de salida segregados (`XxxCommandPort`, `XxxQueryPort`, `RiskBureauPort`, `StatusHistoryPort`…); excepciones propias de dominio y de aplicación |
 | **Services** (3) | `CreateLoanApplicationService` orquesta cliente, producto y solicitud. Las transacciones las agrega `TransactionalUseCaseDecorator` desde `shared/infrastructure`: un decorador aplicado a todos los casos de uso, sin `@Transactional` en application |
 | **Driving** (2) | REST v1 con DTOs, `@RestControllerAdvice` y OpenAPI; consumidor de Kafka (`LoanApplicationEventsKafkaConsumer`) que invoca `RegisterNotificationUseCase`, **idempotente** por `eventId` y con reintentos y *dead letter topic*; además, el job programado de vencimiento |
-| **Driven** (2) | JPA con entidades y mappers propios, que funciona sobre PostgreSQL o MySQL; los eventos salen por `PublishDomainEventsPort` y se publican en Kafka |
-| **Plug & Play** (2) | Perfiles `postgres` ↔ `mysql` ↔ `memory` (todos los puertos de persistencia) y `KAFKA_ENABLED=true/false`, sin recompilar (ver abajo) |
+| **Driven** (2) | JPA con entidades y mappers propios, que funciona sobre PostgreSQL o MySQL; los eventos salen por `PublishDomainEventsPort` y se publican en Kafka; la central de riesgo es un cliente REST (`RestClient`) con Resilience4j |
+| **Plug & Play** (2) | Perfiles `postgres` ↔ `mysql` ↔ `memory` (todos los puertos de persistencia), `KAFKA_ENABLED=true/false` y `RISK_BUREAU_MODE=simulated/rest`, sin recompilar (ver abajo) |
 | **Testing** (3) | Dominio sin Spring, servicios con fakes, API con MockMvc, Kafka con mocks, **contract test** del puerto de clientes que heredan la implementación en memoria y la JPA (PostgreSQL y MySQL con **Testcontainers**), **ArchUnit** y **JaCoCo 94 %** |
-| **Otros** (2) | CQRS (puertos de comando y de consulta separados), patrón Decorator para transacciones, observabilidad con **Actuator**, resiliencia con reintentos y DLT, y **CI con GitHub Actions** (build, pruebas y cobertura) |
+| **Otros** (2) | CQRS (puertos de comando y de consulta separados), patrón Decorator para transacciones, observabilidad con **Actuator**, resiliencia con reintentos y DLT, y **CI/CD con GitHub Actions**: pruebas, imagen escaneada con Trivy, E2E con Bruno en los tres perfiles, publicación en GHCR y releases por tag, más CodeQL y Dependabot |
 
 <details>
 <summary><b>🔌 Demostración de Plug &amp; Play</b></summary>
 
 1. Arrancar con PostgreSQL y Kafka (`./mvnw spring-boot:run`), registrar datos con la colección de Bruno y ver el evento en [Kafka UI](http://localhost:7086) y las notificaciones en `GET /loan-applications/{id}/notifications`.
 2. Detener y arrancar con la otra implementación, sin recompilar:
-   - MySQL en lugar de PostgreSQL (`docker compose --profile mysql up -d`): `java -jar target/loan-origination-system-0.0.1-SNAPSHOT.jar --spring.profiles.active=mysql`
-   - Persistencia en memoria y sin Kafka: `java -jar target/loan-origination-system-0.0.1-SNAPSHOT.jar --spring.profiles.active=memory`
-   - PostgreSQL sin Kafka: `KAFKA_ENABLED=false java -jar target/loan-origination-system-0.0.1-SNAPSHOT.jar`
+   - MySQL en lugar de PostgreSQL (`docker compose --profile mysql up -d`): `java -jar target/loan-origination-system-1.0.0.jar --spring.profiles.active=mysql`
+   - Persistencia en memoria y sin Kafka: `java -jar target/loan-origination-system-1.0.0.jar --spring.profiles.active=memory`
+   - PostgreSQL sin Kafka: `KAFKA_ENABLED=false java -jar target/loan-origination-system-1.0.0.jar`
+   - Con la API en contenedor, la misma imagen y otro perfil: `APP_PROFILE=memory docker compose --profile app up -d app`
+   - Central de riesgo REST en lugar de la simulada: `RISK_BUREAU_MODE=rest java -jar target/loan-origination-system-1.0.0.jar`
 3. Repetir el flujo: los casos de uso son los mismos, solo cambian los adaptadores.
-4. Ejecutar el contract test, que pasa contra la implementación en memoria y contra el mismo adaptador JPA en PostgreSQL y en MySQL: `./mvnw test -Dtest='*ContractTest'`
+4. Ejecutar los contract tests: el de clientes pasa contra la implementación en memoria y contra el mismo adaptador JPA en PostgreSQL y en MySQL; el de la central de riesgo, contra el adaptador simulado y contra el REST con WireMock: `./mvnw test -Dtest='*ContractTest'`
 
 PostgreSQL y MySQL usan **un solo adaptador JPA** por agregado: en hexagonal el adaptador es por tecnología, no por motor. Entre los dos motores solo cambian el driver y la URL (`application-postgres.properties` / `application-mysql.properties`); Hibernate se encarga del dialecto.
 
@@ -341,7 +424,7 @@ PostgreSQL y MySQL usan **un solo adaptador JPA** por agregado: en hexagonal el 
 
 - [Análisis de requerimientos](docs/01-analisis-de-requerimientos.md): alcance, actores, requerimientos funcionales y no funcionales, reglas de negocio y modelo de dominio.
 - [Roadmap de entregas](docs/02-roadmap.md): fases, ramas y detalle de lo construido en cada una.
-- [Presentación](docs/sustentacion-loan-origination-system.pptx): 20 diapositivas con el caso, el hexágono en detalle (puertos, adaptadores y dobles de prueba), las decisiones por capa y el guion de la demo en las notas del orador.
+- [Presentación](docs/sustentacion-loan-origination-system.pptx): 23 diapositivas con el caso, el hexágono en detalle (puertos, adaptadores y dobles de prueba), las decisiones por capa, la resiliencia de la central de riesgo, Docker, el pipeline de CI/CD y el guion de la demo en las notas del orador.
 
 ## 🙏 Créditos
 

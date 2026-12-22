@@ -5,8 +5,14 @@ info:
 
 http:
   method: GET
-  url: "http://localhost:8085/actuator/health"
+  url: "{{HOST_URL}}/actuator/health"
   auth: inherit
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
 
 docs: |-
   Actuator: estado de la aplicación y de PostgreSQL.

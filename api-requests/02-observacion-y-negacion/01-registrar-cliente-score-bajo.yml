@@ -32,6 +32,10 @@ runtime:
         if (res.getStatus() === 201) {
           bru.setVar("CUSTOMER_ID", body.data.id);
         }
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "201"
 
 settings:
   encodeUrl: true

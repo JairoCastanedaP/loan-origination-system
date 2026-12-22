@@ -8,6 +8,12 @@ http:
   url: "{{BASE_URL}}/loan-applications/{{LOAN_ID}}/submission"
   auth: inherit
 
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "204"
+
 docs: |-
   RF-07. Exige todos los requisitos del producto (RN-02). Pasa a SUBMITTED.
 

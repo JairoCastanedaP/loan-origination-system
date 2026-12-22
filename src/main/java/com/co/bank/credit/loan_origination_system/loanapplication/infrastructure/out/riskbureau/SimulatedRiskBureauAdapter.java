@@ -3,15 +3,13 @@ package com.co.bank.credit.loan_origination_system.loanapplication.infrastructur
 import com.co.bank.credit.loan_origination_system.loanapplication.application.port.out.RiskBureauPort;
 import com.co.bank.credit.loan_origination_system.loanapplication.domain.CreditScore;
 import com.co.bank.credit.loan_origination_system.shared.domain.model.DocumentNumber;
-import org.springframework.stereotype.Component;
-
 /**
  * Central de riesgo simulada y determinista, para probar el flujo sin un servicio externo:
  * el score son los tres últimos dígitos del documento (CC 1020304750 → 750).
  * Si el documento no termina en tres dígitos, el score sale de su hash.
- * En la fase 07 lo reemplaza un cliente REST contra una central simulada.
+ * Es la implementación por defecto ({@code app.risk-bureau.mode=simulated}); la alternativa es
+ * {@link RestRiskBureauAdapter}. El bean se declara en {@code RiskBureauConfig}.
  */
-@Component
 public class SimulatedRiskBureauAdapter implements RiskBureauPort {
 
     @Override

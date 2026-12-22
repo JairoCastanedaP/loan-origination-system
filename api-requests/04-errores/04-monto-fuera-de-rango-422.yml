@@ -17,6 +17,15 @@ http:
       }
   auth: inherit
 
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "422"
+    - expression: res.body.code
+      operator: eq
+      value: '"RN-01"'
+
 docs: |-
   422 con code RN-01: el producto Vehículo exige mínimo 5.000.000.
 
