@@ -589,14 +589,188 @@
     },
     {
       "type": "row",
-      "title": "Dependencias: central de riesgo, base de datos y Kafka",
-      "id": 16,
+      "title": "Mensajería: outbox y broker",
+      "id": 24,
       "collapsed": false,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
         "y": 32
+      },
+      "panels": []
+    },
+    {
+      "type": "stat",
+      "title": "Pendientes en el outbox",
+      "id": 25,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Mensajes guardados que aún no llegan al broker (loan.outbox.pending). Si crece y no baja, el broker está caído: los eventos esperan en la tabla y salen solos cuando vuelve.",
+      "gridPos": {
+        "h": 7,
+        "w": 5,
+        "x": 0,
+        "y": 33
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(loan_outbox_pending{service_name=\"loan-origination-system\"})",
+          "legendFormat": "",
+          "refId": "A",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 10
+              },
+              {
+                "color": "red",
+                "value": 100
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto"
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Publicados y fallidos por segundo",
+      "id": 26,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Mensajes que el broker confirmó (loan.outbox.published) e intentos sin confirmación (loan.outbox.failed), por broker.",
+      "gridPos": {
+        "h": 7,
+        "w": 10,
+        "x": 5,
+        "y": 33
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (broker) (rate(loan_outbox_published_total{service_name=\"loan-origination-system\"}[$__rate_interval]))",
+          "legendFormat": "publicados · {{broker}}",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (broker) (rate(loan_outbox_failed_total{service_name=\"loan-origination-system\"}[$__rate_interval]))",
+          "legendFormat": "fallidos · {{broker}}",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "fallidos.*"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {}
+    },
+    {
+      "type": "timeseries",
+      "title": "Demora del outbox (p95)",
+      "id": 27,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Desde que ocurre el evento hasta que el broker lo confirma (loan.outbox.lag). Normal: menos de un segundo (el relay pasa cada 500 ms). Con el broker caído, sube hasta que vuelve.",
+      "gridPos": {
+        "h": 7,
+        "w": 9,
+        "x": 15,
+        "y": 33
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le, broker) (rate(loan_outbox_lag_milliseconds_bucket{service_name=\"loan-origination-system\"}[$__rate_interval])))",
+          "legendFormat": "p95 · {{broker}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "type": "row",
+      "title": "Dependencias: central de riesgo, base de datos y broker",
+      "id": 16,
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 40
       },
       "panels": []
     },
@@ -613,7 +787,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 33
+        "y": 41
       },
       "targets": [
         {
@@ -664,7 +838,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 33
+        "y": 41
       },
       "targets": [
         {
@@ -707,7 +881,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 33
+        "y": 41
       },
       "targets": [
         {
@@ -739,8 +913,8 @@
     },
     {
       "type": "timeseries",
-      "title": "Kafka: mensajes publicados y consumidos",
-      "description": "Envíos del productor y mensajes procesados por el consumidor de notificaciones.",
+      "title": "Broker: mensajes publicados y consumidos",
+      "description": "Envíos del productor y mensajes procesados por el consumidor de notificaciones, en Kafka o RabbitMQ según el broker activo.",
       "id": 20,
       "datasource": {
         "type": "prometheus",
@@ -750,7 +924,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 41
+        "y": 49
       },
       "targets": [
         {
@@ -758,7 +932,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(spring_kafka_template_milliseconds_count{service_name=\"loan-origination-system\"}[$__rate_interval]))",
+          "expr": "sum(rate(spring_kafka_template_milliseconds_count{service_name=\"loan-origination-system\"}[$__rate_interval])) or sum(rate(spring_rabbit_template_milliseconds_count{service_name=\"loan-origination-system\"}[$__rate_interval]))",
           "legendFormat": "publicados/s",
           "refId": "A"
         },
@@ -767,7 +941,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(spring_kafka_listener_milliseconds_count{service_name=\"loan-origination-system\"}[$__rate_interval]))",
+          "expr": "sum(rate(spring_kafka_listener_milliseconds_count{service_name=\"loan-origination-system\"}[$__rate_interval])) or sum(rate(spring_rabbit_listener_milliseconds_count{service_name=\"loan-origination-system\"}[$__rate_interval]))",
           "legendFormat": "consumidos/s",
           "refId": "B"
         }
@@ -793,7 +967,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 41
+        "y": 49
       },
       "targets": [
         {
@@ -823,7 +997,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 49
+        "y": 57
       },
       "panels": []
     },
@@ -840,7 +1014,7 @@
         "h": 10,
         "w": 24,
         "x": 0,
-        "y": 50
+        "y": 58
       },
       "targets": [
         {

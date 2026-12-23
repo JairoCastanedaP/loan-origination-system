@@ -28,7 +28,7 @@ Este roadmap muestra cómo evoluciona el Loan Origination System, fase por fase.
 | 08 | architecture/08-rubric-alignment | Ajustes a la rúbrica: decorador transaccional, consumidor idempotente, contract test, JaCoCo, Actuator y CI | ✅ |
 | 09 | architecture/09-integrations-packaging | Imagen Docker de la app, CI/CD, central de riesgo REST con Resilience4j y release v1.0.0 | ✅ |
 | 10 | architecture/10-observability | Observabilidad con OpenTelemetry: trazas, métricas y logs correlacionados; Grafana con dashboard como código. Release v1.1.0 | ✅ |
-| 11 | architecture/11-outbox-rabbitmq | Patrón Outbox para publicar eventos sin perderlos y RabbitMQ como broker intercambiable con Kafka | ⏳ |
+| 11 | architecture/11-outbox-rabbitmq | Patrón Outbox para publicar eventos sin perderlos y RabbitMQ como broker intercambiable con Kafka. Release v1.2.0 | ✅ |
 | 12 | architecture/12-security | Spring Security con JWT y roles en el adaptador REST | ⏳ |
 | 13 | architecture/13-nosql | MongoDB como segundo motor de persistencia sobre un puerto existente | ⏳ |
 
@@ -335,3 +335,48 @@ Objetivo: poder responder qué pasó con cualquier petición y por qué, con las
 **Cierre: versión 1.1.0**
 
 - `pom.xml` en `1.1.0`. Fusión en `develop` y `main`, y tag `v1.1.0`, que publica la imagen y el release.
+
+### 11 — Transactional Outbox y RabbitMQ
+
+Objetivo: que ningún evento se pierda ni se publique sin que el cambio de negocio se haya confirmado, y que el broker se pueda cambiar sin tocar la aplicación. Resuelve el hallazgo de la fase 10: el envío a Kafka ocurría antes del commit.
+
+- **Outbox en `shared`:**
+  - Puertos de salida: `OutboxPort` (la tabla) y `MessageBrokerPort` (el broker).
+  - Casos de uso: `EnqueueOutboxMessageUseCase`, `RelayOutboxMessagesUseCase` y `PurgeOutboxMessagesUseCase`, con sus servicios sin Spring.
+  - `MessagePublicationException` cuando el broker no confirma.
+- **Escritura en la misma transacción:** `LoanApplicationOutboxListener` (reemplaza al publicador directo de Kafka) escucha los eventos de dominio, los convierte en `LoanApplicationEventMessage` y los encola. Corre síncrono dentro del caso de uso, como el seguimiento de estados: si la transacción se revierte, el mensaje tampoco queda.
+- **Persistencia:**
+  - `OutboxJpaAdapter`: tabla `outbox_messages` con índice para pendientes. Toma los pendientes con `SELECT … FOR UPDATE SKIP LOCKED`, así varias instancias no publican lo mismo.
+  - `InMemoryOutboxAdapter` para el perfil `memory`.
+- **Relay** (`OutboxRelayScheduler`):
+  - Cada 500 ms publica lotes de 50, del más antiguo al más reciente, y se detiene en el primer fallo para no desordenar los eventos.
+  - Entrega "al menos una vez"; el consumidor es idempotente por `eventId`.
+  - Purga diaria de los publicados de más de 7 días.
+  - Avisa una sola vez en el log cuando el broker cae y cuando vuelve.
+- **Brokers** (`app.messaging.broker` = `MESSAGING_BROKER`: `kafka` | `rabbitmq` | `none`):
+  - **Kafka:** `KafkaMessageBrokerAdapter` espera el acuse; el productor es idempotente con `acks=all`.
+  - **RabbitMQ:** `RabbitMessageBrokerAdapter` usa publisher confirms y `mandatory` (un mensaje que no llega a ninguna cola cuenta como fallo). `RabbitMqConfig` declara la topología como código: exchange topic, cola de notificaciones, dead letter exchange y cola `.dlq`. El indicador de salud de RabbitMQ solo aparece cuando es el broker elegido.
+  - **Consumidores:** `LoanApplicationEventsRabbitConsumer` se suma al de Kafka, con el mismo caso de uso. Comparten `LoanApplicationEventPayloadParser`.
+  - Propiedad renombrada: `app.kafka.enabled` → `app.messaging.broker`; `app.kafka.topics.*` → `app.messaging.destinations.*`.
+- **Observabilidad:**
+  - El outbox guarda el `traceparent` de la petición y la publicación abre un span hijo (`TraceContextPropagation`). En Tempo la traza sigue: petición → commit → `outbox publish` → broker → consumidor.
+  - `BackgroundNoiseObservationConfig` descarta las pasadas del relay y el SQL fuera de una petición. Se encontró que una observación desactivada (la tarea programada) seguía actuando como "padre", y el filtro lo tiene en cuenta.
+  - Métricas: `loan.outbox.pending`, `loan.outbox.published`, `loan.outbox.failed` y `loan.outbox.lag`, con una fila nueva en el dashboard.
+- **Docker y CI:**
+  - Servicio `rabbitmq` (perfil `rabbitmq`, consola en :15672, volumen `rabbitmq-data`).
+  - El E2E del CI corre `postgres` con Kafka, `mysql` con RabbitMQ y `memory` sin broker.
+  - Dependabot ignora las versiones mayores de PostgreSQL y MySQL, porque cambian el formato de los datos del volumen.
+- **Pruebas nuevas** (478 en total):
+  - `OutboxServicesTest`: orden, broker caído y recuperación, parada en el primer fallo, lotes y purga.
+  - `OutboxPortContractTest`: memoria, PostgreSQL y MySQL con Testcontainers, lo que prueba también `SKIP LOCKED` en los dos motores.
+  - `MessageBrokerPortContractTest`: Kafka y RabbitMQ reales con Testcontainers.
+  - `LoanApplicationOutboxListenerTest` y `BackgroundNoiseObservationConfigTest`.
+- **Demo medida:**
+  - Con Kafka detenido, el flujo aprobado respondió 13/13 y 7 eventos quedaron pendientes.
+  - Al encender Kafka salieron en segundos (14 s en el outbox) y llegaron las notificaciones que faltaban.
+  - Lo mismo con RabbitMQ.
+- **Decisión documentada:** la evaluación de riesgo sigue llamando a la central dentro de la transacción. Separarla obligaría a partir el caso de uso en dos transacciones y a perder la atomicidad del cambio de estado con su seguimiento y su evento. El costo está acotado por los timeouts (peor caso 3,6 s) y el circuit breaker (10 ms cuando la central está caída).
+
+**Cierre: versión 1.2.0**
+
+- `pom.xml` en `1.2.0`. Fusión en `develop` y `main`, y tag `v1.2.0`.

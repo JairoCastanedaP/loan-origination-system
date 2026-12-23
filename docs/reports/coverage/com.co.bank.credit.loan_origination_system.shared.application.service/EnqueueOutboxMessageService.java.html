@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EnqueueOutboxMessageService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">loan-origination-system</a> &gt; <a href="index.source.html" class="el_package">com.co.bank.credit.loan_origination_system.shared.application.service</a> &gt; <span class="el_source">EnqueueOutboxMessageService.java</span></div><h1>EnqueueOutboxMessageService.java</h1><pre class="source lang-java linenums">package com.co.bank.credit.loan_origination_system.shared.application.service;
+
+import com.co.bank.credit.loan_origination_system.shared.application.port.in.EnqueueOutboxMessageUseCase;
+import com.co.bank.credit.loan_origination_system.shared.application.port.in.command.EnqueueOutboxMessageCommand;
+import com.co.bank.credit.loan_origination_system.shared.application.port.out.OutboxMessage;
+import com.co.bank.credit.loan_origination_system.shared.application.port.out.OutboxPort;
+
+import java.util.Objects;
+
+public class EnqueueOutboxMessageService implements EnqueueOutboxMessageUseCase {
+
+    private final OutboxPort outboxPort;
+
+<span class="fc" id="L14">    public EnqueueOutboxMessageService(OutboxPort outboxPort) {</span>
+<span class="fc" id="L15">        this.outboxPort = Objects.requireNonNull(outboxPort, &quot;outboxPort cannot be null&quot;);</span>
+<span class="fc" id="L16">    }</span>
+
+    @Override
+    public void enqueue(EnqueueOutboxMessageCommand command) {
+<span class="fc" id="L20">        Objects.requireNonNull(command, &quot;command cannot be null&quot;);</span>
+<span class="fc" id="L21">        outboxPort.save(OutboxMessage.pending(command.eventId(), command.destination(), command.messageKey(),</span>
+<span class="fc" id="L22">                command.eventType(), command.payload(), command.traceParent(), command.occurredOn()));</span>
+<span class="fc" id="L23">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

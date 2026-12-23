@@ -13,11 +13,12 @@ Gestiona la solicitud de crédito desde la radicación hasta el desembolso: requ
 ![ArchUnit](https://img.shields.io/badge/ArchUnit-1.5.1-blue)
 [![CI/CD](https://github.com/JairoCastanedaP/loan-origination-system/actions/workflows/ci.yml/badge.svg)](https://github.com/JairoCastanedaP/loan-origination-system/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/JairoCastanedaP/loan-origination-system/actions/workflows/codeql.yml/badge.svg)](https://github.com/JairoCastanedaP/loan-origination-system/actions/workflows/codeql.yml)
-![Pruebas](https://img.shields.io/badge/pruebas-450%20pasando-brightgreen)
+![Pruebas](https://img.shields.io/badge/pruebas-478%20pasando-brightgreen)
 ![Cobertura](https://img.shields.io/badge/cobertura%20domain%2Bapplication-94%25-brightgreen)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
 ![MySQL](https://img.shields.io/badge/MySQL-8.4-4479A1?logo=mysql&logoColor=white)
 ![Kafka](https://img.shields.io/badge/Kafka-3.9-231F20?logo=apachekafka&logoColor=white)
+![RabbitMQ](https://img.shields.io/badge/RabbitMQ-4.4-FF6600?logo=rabbitmq&logoColor=white)
 ![OpenAPI](https://img.shields.io/badge/OpenAPI-Swagger%20UI-85EA2D?logo=swagger&logoColor=black)
 ![OpenTelemetry](https://img.shields.io/badge/OpenTelemetry-OTLP-000000?logo=opentelemetry&logoColor=white)
 ![Grafana](https://img.shields.io/badge/Grafana-Tempo%20%C2%B7%20Loki%20%C2%B7%20Prometheus-F46800?logo=grafana&logoColor=white)
@@ -46,6 +47,7 @@ Proyecto final del curso **Hexagonal Architecture with Java & Spring** (Galaxy T
 | 08 | `architecture/08-rubric-alignment` | Rúbrica: transacciones con decorador, consumidor idempotente, contract test con Testcontainers, JaCoCo, Actuator, CI y MySQL como segunda base | ✅ |
 | 09 | `architecture/09-integrations-packaging` | Imagen Docker de la app, CI/CD con publicación en GHCR, central de riesgo REST con Resilience4j y release **v1.0.0** | ✅ |
 | 10 | `architecture/10-observability` | Observabilidad con OpenTelemetry: trazas distribuidas (HTTP, SQL, central de riesgo y Kafka), métricas de negocio y RED, logs JSON correlacionados y Grafana con dashboard como código. Release **v1.1.0** | ✅ |
+| 11 | `architecture/11-outbox-rabbitmq` | Patrón **Transactional Outbox** (los eventos no se pierden si el broker cae) y **RabbitMQ** como broker intercambiable con Kafka. Release **v1.2.0** | ✅ |
 
 El detalle de cada fase está en el [roadmap](docs/02-roadmap.md). La carga y exportación en CSV (RF-23 y RF-24, prioridad *Could*) quedan para una versión posterior.
 
@@ -110,7 +112,8 @@ flowchart LR
     subgraph IN["Adaptadores de entrada"]
         REST["REST + Swagger"]
         JOB["Job de vencimiento"]
-        KIN["Consumidor Kafka<br/>notificaciones"]
+        KIN["Consumidor Kafka o RabbitMQ<br/>notificaciones"]
+        RELAY["Relay del outbox"]
     end
     subgraph APP["Aplicación"]
         PIN(["Puertos de entrada<br/>UseCase + Command/Query"])
@@ -124,16 +127,19 @@ flowchart LR
     subgraph OUT["Adaptadores de salida"]
         SQL[("PostgreSQL")]
         RISK["Central de riesgo<br/>REST + Resilience4j"]
-        MQ["Kafka"]
+        OUTBOX[("Outbox<br/>misma base")]
+        MQ["Kafka o RabbitMQ"]
     end
     REST --> PIN
     JOB --> PIN
+    RELAY --> PIN
     MQ -.-> KIN
     PIN --> SVC
     SVC --> DOM
     SVC --> POUT
     POUT -.-> SQL
     POUT -.-> RISK
+    POUT -.-> OUTBOX
     POUT -.-> MQ
 ```
 
@@ -183,15 +189,16 @@ src/main/java/com/co/bank/credit/loan_origination_system/
 │   ├── domain/            LoanApplication, estados, CreditPolicy, eventos, amortización
 │   ├── application/       port/in, port/out, service
 │   └── infrastructure/    config, in/rest, in/event, in/messaging, in/scheduler,
-│                          out/persistence (jpa y memoria), out/messaging/kafka, out/riskbureau,
-│                          out/metrics
+│                          out/persistence (jpa y memoria), out/messaging (contrato del mensaje),
+│                          out/riskbureau, out/metrics
 ├── customer/          Cliente
 ├── creditproduct/     Producto de crédito
 ├── survey/            Encuesta de satisfacción
 ├── statistics/        Estadísticas (RF-22)
-├── notification/      Notificaciones al cliente desde Kafka (RF-20), idempotentes
+├── notification/      Notificaciones al cliente desde Kafka o RabbitMQ (RF-20), idempotentes
 └── shared/            AggregateRoot, DomainEvent, VOs, excepciones y puertos comunes;
-                       en infrastructure: web, transacciones y observabilidad (decorador, traceId, logs OTLP)
+                       outbox (puertos, servicios y relay); en infrastructure: web, transacciones,
+                       observabilidad y los adaptadores de Kafka y RabbitMQ
 observability/grafana/  Dashboard de Grafana y su provisioning, como código
 risk-bureau-stub/       Stubs de WireMock de la central de riesgo
 ```
@@ -210,7 +217,7 @@ Cada módulo se divide en `domain`, `application` e `infrastructure`. Las prueba
 | Observabilidad | OpenTelemetry (OTLP), Micrometer (métricas y tracing), datasource-micrometer (SQL), Spring Boot Actuator y logs estructurados ECS; Grafana, Prometheus, Tempo y Loki (`grafana/otel-lgtm`) |
 | CI/CD y seguridad | GitHub Actions, GitHub Container Registry, Trivy, CodeQL, Dependabot, Bruno CLI |
 | Persistencia | Spring Data JPA, Hibernate, PostgreSQL 16 o MySQL 8.4 (por perfil) |
-| Mensajería | Spring for Apache Kafka, Kafka 3.9 (KRaft) y Kafka UI |
+| Mensajería | Transactional Outbox; Spring for Apache Kafka, Kafka 3.9 (KRaft) y Kafka UI; Spring AMQP y RabbitMQ 4.4 (con consola de administración) |
 | Contenedores | Docker (imagen multi-stage de la API) y Docker Compose |
 
 ## ▶️ Cómo ejecutar
@@ -297,13 +304,14 @@ Con la API en modo `rest`:
 ./mvnw clean verify
 ```
 
-Ejecuta las 450 pruebas y verifica que la cobertura de domain y application sea de al menos 70 % (hoy 94 %). El contract test con PostgreSQL y MySQL usa Testcontainers, así que Docker debe estar encendido. Reportes: [`docs/reports/test-report.md`](docs/reports/test-report.md) y [`docs/reports/coverage/index.html`](docs/reports/coverage/index.html).
+Ejecuta las 478 pruebas y verifica que la cobertura de domain y application sea de al menos 70 % (hoy 94 %). El contract test con PostgreSQL y MySQL usa Testcontainers, así que Docker debe estar encendido. Reportes: [`docs/reports/test-report.md`](docs/reports/test-report.md) y [`docs/reports/coverage/index.html`](docs/reports/coverage/index.html).
 
 <details>
 <summary><b>Otras opciones</b></summary>
 
 - Sin Docker, con los datos en memoria y sin Kafka: `./mvnw spring-boot:run -Dspring-boot.run.profiles=memory`
-- Con PostgreSQL pero sin Kafka: `KAFKA_ENABLED=false ./mvnw spring-boot:run`
+- Con PostgreSQL pero sin broker de mensajería: `MESSAGING_BROKER=none ./mvnw spring-boot:run`
+- Con RabbitMQ en lugar de Kafka: `docker compose --profile rabbitmq up -d` y `MESSAGING_BROKER=rabbitmq ./mvnw spring-boot:run` (consola en [localhost:15672](http://localhost:15672))
 - Con MySQL en lugar de PostgreSQL (puerto 3307): `docker compose --profile mysql up -d` y luego `./mvnw spring-boot:run -Dspring-boot.run.profiles=mysql`
 - Otro puerto: `SERVER_PORT=9090 ./mvnw spring-boot:run`
 - Empezar con la base de datos vacía: `docker compose down -v` y luego `docker compose up -d`
@@ -344,14 +352,64 @@ Ejecuta las 450 pruebas y verifica que la cobertura de domain y application sea 
 
 Errores: 400 datos inválidos, 404 no encontrado, 405 método no permitido, 409 duplicado, 422 regla de negocio incumplida (con el código de la regla en `code`) y 503 servicio externo no disponible (`RISK_BUREAU_UNAVAILABLE`). Cada error trae el `traceId` de la petición, y todas las respuestas lo devuelven en el header `X-Trace-Id`.
 
-Monitoreo (Actuator): `GET /actuator/health` (app, base de datos, Kafka y el circuit breaker de la central), `/livez` y `/readyz` (probes de Kubernetes), `/actuator/info`, `/actuator/metrics`, `/actuator/circuitbreakers` y `/actuator/retries`.
+Monitoreo (Actuator): `GET /actuator/health` (app, base de datos, RabbitMQ cuando es el broker y el circuit breaker de la central), `/livez` y `/readyz` (probes de Kubernetes), `/actuator/info`, `/actuator/metrics`, `/actuator/circuitbreakers` y `/actuator/retries`.
 
-**Tópicos de Kafka**
+**Destinos de mensajería**
 
-| Tópico | Contenido |
+| Broker | Destino | Contenido |
+|---|---|---|
+| Kafka | tópico `loan-application-events` | Cada evento de la solicitud (`LoanApplicationEventMessage` en JSON, clave = id de la solicitud) |
+| Kafka | tópico `loan-application-events.DLT` | Mensajes que el consumidor no pudo procesar después de 2 reintentos |
+| RabbitMQ | exchange topic `loan-application-events` → cola `loan-origination.notifications` | Los mismos mensajes, con routing key = tipo de evento (`loan-application.approved`…) |
+| RabbitMQ | cola `loan-origination.notifications.dlq` | Mensajes que el consumidor no pudo procesar después de 3 intentos |
+
+</details>
+
+## 📬 Mensajería confiable: Transactional Outbox
+
+**El problema (lo mostraron las trazas de la v1.1.0):** el evento se enviaba a Kafka *durante* la transacción, antes del commit. Son dos escrituras en dos sistemas distintos:
+- si Kafka estaba caído, la solicitud cambiaba de estado y el evento se perdía;
+- si la transacción fallaba después del envío, el evento anunciaba algo que nunca pasó.
+
+**La solución:** el evento se guarda como una fila más en la tabla `outbox_messages`, **en la misma transacción** que el cambio de negocio. Un proceso aparte (el *relay*) la publica después en el broker.
+
+```mermaid
+sequenceDiagram
+    participant API as Caso de uso
+    participant DB as Base de datos
+    participant R as Relay (cada 500 ms)
+    participant B as Kafka o RabbitMQ
+    participant C as Consumidor de notificaciones
+    API->>DB: UPDATE solicitud + INSERT outbox_messages (una transacción)
+    R->>DB: SELECT pendientes FOR UPDATE SKIP LOCKED
+    R->>B: publicar y esperar confirmación
+    R->>DB: marcar publicado
+    B->>C: entregar (idempotente por eventId)
+```
+
+| Garantía | Cómo |
 |---|---|
-| `loan-application-events` | Cada evento de la solicitud (`LoanApplicationEventMessage` en JSON, clave = id de la solicitud) |
-| `loan-application-events.DLT` | Mensajes que el consumidor no pudo procesar después de 2 reintentos |
+| El evento existe si y solo si el cambio se confirmó | Misma base y misma transacción |
+| Si el broker cae, nada se pierde | Los mensajes esperan en la tabla; el relay reintenta y salen solos al volver |
+| Orden por solicitud | El relay publica del más antiguo al más reciente y se detiene en el primer fallo |
+| Varias instancias de la API no publican dos veces | `SELECT … FOR UPDATE SKIP LOCKED` (PostgreSQL y MySQL 8) |
+| Entrega "al menos una vez" sin duplicar notificaciones | El consumidor descarta un `eventId` ya procesado |
+| La traza no se corta | El outbox guarda el `traceparent` de la petición; la publicación continúa esa traza |
+| La tabla no crece sin límite | Los publicados se borran a los 7 días (`app.outbox.retention`) |
+
+**Broker intercambiable (Plug & Play):** `MESSAGING_BROKER=kafka | rabbitmq | none`. Los dos son adaptadores del mismo puerto `MessageBrokerPort`; el outbox, los casos de uso y el consumidor de notificaciones no cambian. Ambos esperan la confirmación del broker:
+- **Kafka:** acks de todas las réplicas y productor idempotente.
+- **RabbitMQ:** publisher confirms y `mandatory`.
+
+El CI ejecuta el E2E con Kafka (perfil `postgres`) y con RabbitMQ (perfil `mysql`).
+
+<details>
+<summary><b>🔌 Probarlo: apagar el broker sin perder eventos</b></summary>
+
+1. `docker compose stop kafka` (o `stop rabbitmq` si usas RabbitMQ).
+2. Ejecutar en Bruno `01-flujo-aprobado`: todo responde bien, porque la API no depende del broker para operar.
+3. Los eventos quedan pendientes: `select event_type, attempts, last_error from outbox_messages where published_at is null;`. En Grafana sube *Pendientes en el outbox*.
+4. `docker compose start kafka`: el relay los publica en segundos y llegan las notificaciones. En la prueba quedaron 7 eventos esperando 14 s y no se perdió ninguno.
 
 </details>
 
@@ -361,8 +419,8 @@ Observar un sistema es poder responder **qué pasó con una petición y por qué
 
 | Señal | Responde | En este proyecto |
 |---|---|---|
-| **Trazas** | ¿Por dónde pasó y dónde tardó? | Un span por petición HTTP, por caso de uso, por consulta SQL, por llamada a la central de riesgo y por mensaje de Kafka (del productor al consumidor de notificaciones) |
-| **Métricas** | ¿Cuánto y con qué tendencia? | RED de la API y de cada caso de uso (peticiones, errores, latencia p95), métricas de negocio (aprobadas, negadas, montos), circuit breaker, pool de conexiones y Kafka |
+| **Trazas** | ¿Por dónde pasó y dónde tardó? | Un span por petición HTTP, por caso de uso, por consulta SQL, por llamada a la central de riesgo y por mensaje (outbox → Kafka o RabbitMQ → consumidor de notificaciones), todo en la traza de la petición original |
+| **Métricas** | ¿Cuánto y con qué tendencia? | RED de la API y de cada caso de uso (peticiones, errores, latencia p95), métricas de negocio (aprobadas, negadas, montos), circuit breaker, pool de conexiones, outbox (pendientes, publicados, demora) y broker |
 | **Logs** | ¿Qué pasó exactamente? | JSON (formato ECS) con `traceId` y `spanId` en cada línea |
 
 ```mermaid
@@ -383,7 +441,8 @@ La app solo conoce el protocolo **OTLP**: cambiar Grafana por Datadog, New Relic
 **Cómo se instrumenta sin ensuciar el dominio** (ArchUnit prohíbe Micrometer y OpenTelemetry fuera de `infrastructure`):
 - `ObservedUseCaseDecorator` envuelve cada caso de uso, igual que el decorador transaccional: un span y el timer `loan.use-case` por llamada, con su resultado (`error=none` o el nombre de la excepción).
 - `LoanApplicationMetricsRecorder` escucha los eventos de dominio y cuenta las transiciones de estado y los montos aprobados y desembolsados.
-- HTTP, `RestClient`, JDBC y Kafka se instrumentan solos al activar la observación; el contexto viaja con el estándar W3C (`traceparent`) en los headers HTTP y de Kafka.
+- HTTP, `RestClient`, JDBC, Kafka y RabbitMQ se instrumentan solos al activar la observación; el contexto viaja con el estándar W3C (`traceparent`) en los headers HTTP y de los mensajes.
+- `BackgroundNoiseObservationConfig` descarta lo que no aporta: las pasadas del relay cada 500 ms y el SQL que no pertenece a ninguna petición. Sin ese filtro serían cientos de trazas vacías por minuto.
 
 **Levantarlo:**
 
@@ -398,7 +457,7 @@ Grafana queda en [localhost:3000](http://localhost:3000), sin login, con el dash
 
 1. Ejecutar la colección de Bruno: el dashboard muestra solicitudes aprobadas y negadas, tasa de aprobación, montos, tráfico, errores y latencia p95 por ruta y por caso de uso.
 2. En *Trazas lentas o con error*, abrir una traza de `risk-assessment`: se ve la cascada HTTP → `AssessRiskService.assess` → consultas SQL → `http get` a la central, con el tiempo de cada tramo.
-3. Abrir una radicación (`submission`): el span `loan-application-events send` tiene como hijo el `process` del consumidor de notificaciones. La traza cruza Kafka.
+3. Abrir una radicación (`submission`): primero los `insert` de la transacción (incluido el del outbox) y, después del commit, `outbox publish` → `send` al broker → el consumidor de notificaciones. La traza cruza Kafka o RabbitMQ.
 4. Desde cualquier span, *Logs for this span* abre en Loki los logs de esa petición.
 5. `docker compose stop risk-bureau` y evaluar de nuevo: la traza muestra los **3 reintentos** de 1 s, el panel del circuit breaker pasa a `open` y los logs `WARN` aparecen con su `traceId`. `docker compose start risk-bureau` lo recupera.
 6. Copiar el `X-Trace-Id` de una respuesta (o el `traceId` de un error) y buscarlo en *Explore → Tempo*.
@@ -413,7 +472,7 @@ Cada push o pull request ejecuta el pipeline de [`.github/workflows/ci.yml`](.gi
 
 ```mermaid
 flowchart LR
-    A[Push o PR] --> B[Build y pruebas<br/>450 pruebas · JaCoCo ≥ 70 %]
+    A[Push o PR] --> B[Build y pruebas<br/>478 pruebas · JaCoCo ≥ 70 %]
     B --> C[Imagen Docker<br/>construida una vez]
     C --> D[Trivy<br/>HIGH/CRITICAL corregibles = falla]
     D --> E1[E2E postgres]
@@ -428,7 +487,7 @@ flowchart LR
 |---|---|---|
 | Build y pruebas | `./mvnw clean verify`: unitarias, ArchUnit, contract tests con Testcontainers (PostgreSQL y MySQL) y cobertura | Siempre |
 | Imagen y escaneo | Construye el `Dockerfile` con caché y la escanea con **Trivy**; los hallazgos van a la pestaña *Security* | Siempre |
-| E2E | Levanta la imagen con `docker compose` en los perfiles `postgres`, `mysql` y `memory` (en paralelo) y ejecuta la colección de Bruno: 41 peticiones, 48 aserciones | Siempre |
+| E2E | Levanta la imagen con `docker compose` en los perfiles `postgres` (Kafka), `mysql` (RabbitMQ) y `memory` (sin broker), en paralelo, y ejecuta la colección de Bruno: 41 peticiones, 48 aserciones | Siempre |
 | Publicación | Sube la imagen a `ghcr.io/jairocastanedap/loan-origination-system` (`latest` y `sha-…`; en un tag, también `1.2.3` y `1.2`) | Push a `main` y tags `v*` |
 | Release | Crea el GitHub Release con el jar y las notas generadas desde los commits | Tags `v*` |
 
@@ -456,22 +515,23 @@ docker pull ghcr.io/jairocastanedap/loan-origination-system:latest
 | **Domain** (4) | 4 agregados relacionados (`LoanApplication`, `CreditProduct`, `Customer`, `Survey`) con VOs, invariantes en las fábricas `create`/`reconstitute`, 11 estados con `transitionTo` y 8 eventos de dominio. Sin setters ni anotaciones de framework |
 | **Ports** (2) | Un `XxxUseCase` (`@FunctionalInterface`) por caso de uso con su `Command`/`Query`; puertos de salida segregados (`XxxCommandPort`, `XxxQueryPort`, `RiskBureauPort`, `StatusHistoryPort`…); excepciones propias de dominio y de aplicación |
 | **Services** (3) | `CreateLoanApplicationService` orquesta cliente, producto y solicitud. Las transacciones las agrega `TransactionalUseCaseDecorator` desde `shared/infrastructure`: un decorador aplicado a todos los casos de uso, sin `@Transactional` en application |
-| **Driving** (2) | REST v1 con DTOs, `@RestControllerAdvice` y OpenAPI; consumidor de Kafka (`LoanApplicationEventsKafkaConsumer`) que invoca `RegisterNotificationUseCase`, **idempotente** por `eventId` y con reintentos y *dead letter topic*; además, el job programado de vencimiento |
-| **Driven** (2) | JPA con entidades y mappers propios, que funciona sobre PostgreSQL o MySQL; los eventos salen por `PublishDomainEventsPort` y se publican en Kafka; la central de riesgo es un cliente REST (`RestClient`) con Resilience4j |
-| **Plug & Play** (2) | Perfiles `postgres` ↔ `mysql` ↔ `memory` (todos los puertos de persistencia), `KAFKA_ENABLED=true/false` y `RISK_BUREAU_MODE=simulated/rest`, sin recompilar (ver abajo) |
-| **Testing** (3) | Dominio sin Spring, servicios con fakes, API con MockMvc, Kafka con mocks, **contract test** del puerto de clientes que heredan la implementación en memoria y la JPA (PostgreSQL y MySQL con **Testcontainers**), **ArchUnit** y **JaCoCo 94 %** |
-| **Otros** (2) | CQRS (puertos de comando y de consulta separados), patrón Decorator para transacciones y observación, **observabilidad con OpenTelemetry** (trazas distribuidas, métricas de negocio y RED, logs JSON correlacionados por `traceId`, Grafana con dashboard como código), resiliencia con reintentos y DLT, y **CI/CD con GitHub Actions**: pruebas, imagen escaneada con Trivy, E2E con Bruno en los tres perfiles, publicación en GHCR y releases por tag, más CodeQL y Dependabot |
+| **Driving** (2) | REST v1 con DTOs, `@RestControllerAdvice` y OpenAPI; consumidores de Kafka y de RabbitMQ que invocan el mismo `RegisterNotificationUseCase`, **idempotentes** por `eventId` y con reintentos y *dead letter* (tópico `.DLT` o cola `.dlq`); además, el job programado de vencimiento |
+| **Driven** (2) | JPA con entidades y mappers propios, que funciona sobre PostgreSQL o MySQL; los eventos salen por `PublishDomainEventsPort`, se guardan en el **outbox** (`OutboxPort`) y se publican en Kafka o RabbitMQ (`MessageBrokerPort`); la central de riesgo es un cliente REST (`RestClient`) con Resilience4j |
+| **Plug & Play** (2) | Perfiles `postgres` ↔ `mysql` ↔ `memory` (todos los puertos de persistencia), `MESSAGING_BROKER=kafka/rabbitmq/none` y `RISK_BUREAU_MODE=simulated/rest`, sin recompilar (ver abajo) |
+| **Testing** (3) | Dominio sin Spring, servicios con fakes, API con MockMvc, **contract tests** de puertos con **Testcontainers**: clientes y outbox (memoria, PostgreSQL y MySQL), broker (Kafka y RabbitMQ reales) y central de riesgo (simulada y REST), **ArchUnit** y **JaCoCo 94 %** |
+| **Otros** (2) | CQRS (puertos de comando y de consulta separados), patrón **Transactional Outbox** con RabbitMQ como broker alternativo, patrón Decorator para transacciones y observación, **observabilidad con OpenTelemetry** (trazas distribuidas, métricas de negocio y RED, logs JSON correlacionados por `traceId`, Grafana con dashboard como código), resiliencia con reintentos y DLT, y **CI/CD con GitHub Actions**: pruebas, imagen escaneada con Trivy, E2E con Bruno en los tres perfiles (con Kafka, con RabbitMQ y sin broker), publicación en GHCR y releases por tag, más CodeQL y Dependabot |
 
 <details>
 <summary><b>🔌 Demostración de Plug &amp; Play</b></summary>
 
 1. Arrancar con PostgreSQL y Kafka (`./mvnw spring-boot:run`), registrar datos con la colección de Bruno y ver el evento en [Kafka UI](http://localhost:7086) y las notificaciones en `GET /loan-applications/{id}/notifications`.
 2. Detener y arrancar con la otra implementación, sin recompilar:
-   - MySQL en lugar de PostgreSQL (`docker compose --profile mysql up -d`): `java -jar target/loan-origination-system-1.1.0.jar --spring.profiles.active=mysql`
-   - Persistencia en memoria y sin Kafka: `java -jar target/loan-origination-system-1.1.0.jar --spring.profiles.active=memory`
-   - PostgreSQL sin Kafka: `KAFKA_ENABLED=false java -jar target/loan-origination-system-1.1.0.jar`
+   - MySQL en lugar de PostgreSQL (`docker compose --profile mysql up -d`): `java -jar target/loan-origination-system-1.2.0.jar --spring.profiles.active=mysql`
+   - Persistencia en memoria y sin Kafka: `java -jar target/loan-origination-system-1.2.0.jar --spring.profiles.active=memory`
+   - PostgreSQL sin broker: `MESSAGING_BROKER=none java -jar target/loan-origination-system-1.2.0.jar`
+   - RabbitMQ en lugar de Kafka (`docker compose --profile rabbitmq up -d`): `MESSAGING_BROKER=rabbitmq java -jar target/loan-origination-system-1.2.0.jar`
    - Con la API en contenedor, la misma imagen y otro perfil: `APP_PROFILE=memory docker compose --profile app up -d app`
-   - Central de riesgo REST en lugar de la simulada: `RISK_BUREAU_MODE=rest java -jar target/loan-origination-system-1.1.0.jar`
+   - Central de riesgo REST en lugar de la simulada: `RISK_BUREAU_MODE=rest java -jar target/loan-origination-system-1.2.0.jar`
 3. Repetir el flujo: los casos de uso son los mismos, solo cambian los adaptadores.
 4. Ejecutar los contract tests: el de clientes pasa contra la implementación en memoria y contra el mismo adaptador JPA en PostgreSQL y en MySQL; el de la central de riesgo, contra el adaptador simulado y contra el REST con WireMock: `./mvnw test -Dtest='*ContractTest'`
 

@@ -2,7 +2,7 @@
 
 Generado con `./mvnw clean verify` el 2026-12-23.
 
-**450 pruebas, 0 fallidas.**
+**478 pruebas, 0 fallidas.**
 
 | Suite | Pruebas | Fallidas |
 |---|---|---|
@@ -30,13 +30,14 @@ Generado con `./mvnw clean verify` el 2026-12-23.
 | `loanapplication.domain.LoanApplicationStatusTest` | 138 | 0 |
 | `loanapplication.domain.LoanApplicationTest` | 15 | 0 |
 | `loanapplication.domain.amortization.AmortizationCalculatorTest` | 4 | 0 |
-| `loanapplication.infrastructure.out.messaging.kafka.LoanApplicationEventKafkaPublisherTest` | 4 | 0 |
+| `loanapplication.infrastructure.in.event.LoanApplicationOutboxListenerTest` | 4 | 0 |
 | `loanapplication.infrastructure.out.metrics.LoanApplicationMetricsRecorderTest` | 4 | 0 |
 | `loanapplication.infrastructure.out.riskbureau.RestRiskBureauAdapterContractTest` | 5 | 0 |
 | `loanapplication.infrastructure.out.riskbureau.RestRiskBureauAdapterResilienceTest` | 6 | 0 |
 | `loanapplication.infrastructure.out.riskbureau.SimulatedRiskBureauAdapterContractTest` | 5 | 0 |
 | `notification.application.RegisterNotificationServiceTest` | 4 | 0 |
 | `notification.infrastructure.in.messaging.LoanApplicationEventsKafkaConsumerTest` | 2 | 0 |
+| `shared.application.OutboxServicesTest` | 6 | 0 |
 | `shared.domain.kernel.AggregateRootTest` | 5 | 0 |
 | `shared.domain.model.DocumentNumberTest` | 11 | 0 |
 | `shared.domain.model.EmailTest` | 10 | 0 |
@@ -44,7 +45,13 @@ Generado con `./mvnw clean verify` el 2026-12-23.
 | `shared.domain.model.PersonNameTest` | 9 | 0 |
 | `shared.domain.model.PhoneNumberTest` | 12 | 0 |
 | `shared.domain.utils.ValidateTest` | 4 | 0 |
+| `shared.infrastructure.messaging.KafkaMessageBrokerAdapterContractTest` | 2 | 0 |
+| `shared.infrastructure.messaging.RabbitMessageBrokerAdapterContractTest` | 2 | 0 |
+| `shared.infrastructure.observability.BackgroundNoiseObservationConfigTest` | 3 | 0 |
 | `shared.infrastructure.observability.ObservedUseCaseDecoratorTest` | 2 | 0 |
+| `shared.infrastructure.outbox.InMemoryOutboxAdapterContractTest` | 5 | 0 |
+| `shared.infrastructure.outbox.jpa.OutboxJpaAdapterMySqlContractTest` | 5 | 0 |
+| `shared.infrastructure.outbox.jpa.OutboxJpaAdapterPostgreSqlContractTest` | 5 | 0 |
 | `shared.infrastructure.transaction.TransactionalUseCaseDecoratorTest` | 1 | 0 |
 | `survey.application.AnswerSurveyServiceTest` | 4 | 0 |
 | `survey.domain.SurveyTest` | 17 | 0 |
