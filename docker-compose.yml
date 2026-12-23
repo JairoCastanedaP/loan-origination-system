@@ -37,7 +37,7 @@ services:
   # ---------------------------------------------------------------------------------------------------
   postgres:
     # Imagen oficial ya construida de Docker Hub; la variante alpine es más liviana
-    image: postgres:16-alpine
+    image: postgres:19-alpine
     # La imagen crea la base y el usuario en el primer arranque con estas variables
     environment:
       POSTGRES_DB: ${DB_NAME:-loan_origination}
