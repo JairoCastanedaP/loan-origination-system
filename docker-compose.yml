@@ -183,7 +183,7 @@ services:
   #  desarrollo. Grafana en http://localhost:3000, sin login.
   #  Uso: docker compose --profile app --profile observability up -d  (con OTLP_EXPORT_ENABLED=true en .env)
   observability:
-    image: grafana/otel-lgtm:0.43.0
+    image: grafana/otel-lgtm:0.44.0
     profiles: ["observability"]
     ports:
       - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"   # Grafana
