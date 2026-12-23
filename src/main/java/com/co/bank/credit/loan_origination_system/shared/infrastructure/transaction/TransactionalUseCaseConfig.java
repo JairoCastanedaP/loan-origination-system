@@ -1,5 +1,7 @@
 package com.co.bank.credit.loan_origination_system.shared.infrastructure.transaction;
 
+import com.co.bank.credit.loan_origination_system.shared.infrastructure.observability.ObservedUseCaseDecorator;
+import io.micrometer.observation.ObservationRegistry;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.context.annotation.Bean;
@@ -27,8 +29,16 @@ public class TransactionalUseCaseConfig {
         return manager == null ? TransactionOperations.withoutTransaction() : new TransactionTemplate(manager);
     }
 
+    /**
+     * Envuelve cada servicio en dos decoradores, de afuera hacia adentro:
+     * <pre>
+     *   ObservedUseCaseDecorator → TransactionalUseCaseDecorator → servicio
+     * </pre>
+     * La observación queda por fuera para que su duración incluya el commit de la transacción.
+     */
     @Bean
-    static BeanPostProcessor transactionalUseCasePostProcessor(ObjectProvider<TransactionOperations> transactions) {
+    static BeanPostProcessor transactionalUseCasePostProcessor(ObjectProvider<TransactionOperations> transactions,
+                                                               ObjectProvider<ObservationRegistry> observations) {
         return new BeanPostProcessor() {
             @Override
             public Object postProcessAfterInitialization(Object bean, String beanName) {
@@ -41,7 +51,9 @@ public class TransactionalUseCaseConfig {
                 if (useCases.length == 0) {
                     return bean;
                 }
-                return TransactionalUseCaseDecorator.decorate(bean, useCases, transactions::getObject);
+                Object transactional = TransactionalUseCaseDecorator.decorate(bean, useCases, transactions::getObject);
+                return ObservedUseCaseDecorator.decorate(transactional, useCases, bean.getClass().getSimpleName(),
+                        () -> observations.getIfAvailable(() -> ObservationRegistry.NOOP));
             }
         };
     }

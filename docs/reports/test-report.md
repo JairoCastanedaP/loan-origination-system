@@ -1,15 +1,16 @@
 # Reporte de pruebas
 
-Generado con `./mvnw clean verify` el 2026-12-22.
+Generado con `./mvnw clean verify` el 2026-12-23.
 
-**438 pruebas, 0 fallidas.**
+**450 pruebas, 0 fallidas.**
 
 | Suite | Pruebas | Fallidas |
 |---|---|---|
 | `LoanOriginationSystemApplicationTests` | 1 | 0 |
 | `api.LoanOriginationApiTest` | 11 | 0 |
+| `api.ObservabilityApiTest` | 5 | 0 |
 | `api.RiskBureauUnavailableApiTest` | 1 | 0 |
-| `architecture.HexagonalArchitectureTest` | 12 | 0 |
+| `architecture.HexagonalArchitectureTest` | 13 | 0 |
 | `creditproduct.application.CreditProductServicesTest` | 5 | 0 |
 | `creditproduct.domain.CreditProductIdTest` | 6 | 0 |
 | `creditproduct.domain.CreditProductTest` | 15 | 0 |
@@ -30,6 +31,7 @@ Generado con `./mvnw clean verify` el 2026-12-22.
 | `loanapplication.domain.LoanApplicationTest` | 15 | 0 |
 | `loanapplication.domain.amortization.AmortizationCalculatorTest` | 4 | 0 |
 | `loanapplication.infrastructure.out.messaging.kafka.LoanApplicationEventKafkaPublisherTest` | 4 | 0 |
+| `loanapplication.infrastructure.out.metrics.LoanApplicationMetricsRecorderTest` | 4 | 0 |
 | `loanapplication.infrastructure.out.riskbureau.RestRiskBureauAdapterContractTest` | 5 | 0 |
 | `loanapplication.infrastructure.out.riskbureau.RestRiskBureauAdapterResilienceTest` | 6 | 0 |
 | `loanapplication.infrastructure.out.riskbureau.SimulatedRiskBureauAdapterContractTest` | 5 | 0 |
@@ -42,6 +44,7 @@ Generado con `./mvnw clean verify` el 2026-12-22.
 | `shared.domain.model.PersonNameTest` | 9 | 0 |
 | `shared.domain.model.PhoneNumberTest` | 12 | 0 |
 | `shared.domain.utils.ValidateTest` | 4 | 0 |
+| `shared.infrastructure.observability.ObservedUseCaseDecoratorTest` | 2 | 0 |
 | `shared.infrastructure.transaction.TransactionalUseCaseDecoratorTest` | 1 | 0 |
 | `survey.application.AnswerSurveyServiceTest` | 4 | 0 |
 | `survey.domain.SurveyTest` | 17 | 0 |

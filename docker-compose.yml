@@ -3,10 +3,11 @@
 # =====================================================================================================
 #
 #  Docker Compose crea a partir de este archivo:
-#    - un CONTENEDOR por cada servicio (postgres, mysql, kafka, kafka-ui, risk-bureau, app);
+#    - un CONTENEDOR por cada servicio (postgres, mysql, kafka, kafka-ui, risk-bureau, observability, app);
 #    - una RED interna (loan-origination-system_default) donde los contenedores se encuentran por el
 #      nombre del servicio: la app llega a la base en "postgres:5432", no en "localhost";
-#    - los VOLÚMENES con nombre (postgres-data, mysql-data), que guardan los datos fuera del contenedor.
+#    - los VOLÚMENES con nombre (postgres-data, mysql-data, observability-data), que guardan los datos fuera
+#      del contenedor.
 #
 #  Uso:
 #    docker compose up -d                                    PostgreSQL, Kafka, Kafka UI y la central de riesgo (la API se corre con ./mvnw)
@@ -14,6 +15,7 @@
 #    docker compose --profile app up -d                      lo anterior + la API en contenedor
 #    APP_PROFILE=memory docker compose --profile app up -d app    cambiar el perfil de la API (sin reconstruir)
 #    docker compose --profile app up -d --build              reconstruir la imagen de la API tras cambiar código
+#    docker compose --profile app --profile observability up -d   lo anterior + Grafana (trazas, métricas y logs)
 #    docker compose down                                     detener y borrar contenedores (los volúmenes quedan)
 #    docker compose down -v                                  ... y también los volúmenes: se pierden los datos
 #
@@ -148,6 +150,39 @@ services:
       retries: 20
 
   # ---------------------------------------------------------------------------------------------------
+  #  Observabilidad: Grafana + colector OpenTelemetry + Prometheus + Tempo + Loki en un solo contenedor
+  # ---------------------------------------------------------------------------------------------------
+  #  La app envía sus tres señales por OTLP al colector (puerto 4318) y este las reparte:
+  #    métricas → Prometheus · trazas → Tempo · logs → Loki · y Grafana las muestra juntas.
+  #  En producción cada pieza es un servicio aparte (o un SaaS); esta imagen oficial de Grafana las reúne para
+  #  desarrollo. Grafana en http://localhost:3000, sin login.
+  #  Uso: docker compose --profile app --profile observability up -d  (con OTLP_EXPORT_ENABLED=true en .env)
+  observability:
+    image: grafana/otel-lgtm:0.43.0
+    profiles: ["observability"]
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"   # Grafana
+      - "127.0.0.1:4318:4318"                    # OTLP HTTP: para la API corriendo con ./mvnw
+    volumes:
+      # Dashboard del proyecto como código: se carga solo al arrancar Grafana
+      - ./observability/grafana/dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/loan-origination.yaml:ro
+      - ./observability/grafana/dashboards:/otel-lgtm/grafana/conf/provisioning/dashboards/loan-origination:ro
+      # Datos de Prometheus, Tempo y Loki: sobreviven a recrear el contenedor
+      - observability-data:/data
+    environment:
+      # Solo desarrollo: Grafana sin login (el puerto está atado a 127.0.0.1, nadie más de la red entra).
+      # Editor permite usar Explore para buscar trazas y logs. En producción va detrás de SSO.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Editor
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /otel-lgtm/grafana/conf/provisioning/dashboards/loan-origination/loan-origination.json
+    healthcheck:
+      # La imagen crea /tmp/ready cuando Grafana, Prometheus, Tempo, Loki y el colector ya arrancaron
+      test: ["CMD-SHELL", "test -f /tmp/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  # ---------------------------------------------------------------------------------------------------
   #  API (Spring Boot): se construye con el Dockerfile de esta carpeta
   # ---------------------------------------------------------------------------------------------------
   #  Una sola imagen para los tres perfiles. Dentro de la red de Docker los servicios se llaman por su
@@ -177,6 +212,13 @@ services:
       # Central de riesgo: rest = el contenedor risk-bureau; simulated = en proceso (sin red)
       RISK_BUREAU_MODE: ${RISK_BUREAU_MODE:-rest}
       RISK_BUREAU_URL: http://risk-bureau:8080
+      # Logs en JSON (formato ECS de Elastic): cada línea es un objeto con nivel, mensaje, traceId y spanId,
+      # listo para que un sistema de logs lo indexe y lo filtre por campo
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: ${LOG_FORMAT:-ecs}
+      # Observabilidad: enviar trazas, métricas y logs al colector del servicio observability
+      OTLP_EXPORT_ENABLED: ${OTLP_EXPORT_ENABLED:-false}
+      OTLP_ENDPOINT: http://observability:4318
+      APP_ENVIRONMENT: docker
     # Mismo puerto que ./mvnw: no corras los dos a la vez, o cambia APP_PORT en .env
     ports:
       - "127.0.0.1:${APP_PORT:-8085}:8085"
@@ -195,6 +237,9 @@ services:
       risk-bureau:
         condition: service_healthy
         required: false
+      observability:
+        condition: service_healthy
+        required: false
 
 # -----------------------------------------------------------------------------------------------------
 #  Volúmenes con nombre: almacenamiento que administra Docker, independiente de los contenedores.
@@ -203,3 +248,4 @@ services:
 volumes:
   postgres-data:
   mysql-data:
+  observability-data:

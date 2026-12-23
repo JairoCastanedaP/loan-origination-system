@@ -10,7 +10,7 @@
 	</parent>
 	<groupId>com.co.bank.credit</groupId>
 	<artifactId>loan-origination-system</artifactId>
-	<version>1.0.0</version>
+	<version>1.1.0</version>
 	<name>loan-origination-system</name>
 	<description>Loan Origination System - Hexagonal Architecture</description>
 	<properties>
@@ -23,6 +23,9 @@
 		<lz4-java.version>1.11.4</lz4-java.version>
 		<resilience4j.version>2.4.0</resilience4j.version>
 		<wiremock.version>3.13.3</wiremock.version>
+		<!-- Observabilidad. El appender usa la misma versión de OpenTelemetry (1.62.0) que gestiona Spring Boot 4.1.4 -->
+		<opentelemetry-logback-appender.version>2.28.0-alpha</opentelemetry-logback-appender.version>
+		<datasource-micrometer.version>2.3.1</datasource-micrometer.version>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -65,6 +68,24 @@
 			<groupId>io.github.resilience4j</groupId>
 			<artifactId>resilience4j-retry</artifactId>
 			<version>${resilience4j.version}</version>
+		</dependency>
+		<!-- Observabilidad con OpenTelemetry: trazas, métricas y logs exportados por OTLP a cualquier backend
+		     compatible (Grafana, Datadog, Elastic, New Relic...). Incluye Micrometer Tracing con el puente a OpenTelemetry -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-opentelemetry</artifactId>
+		</dependency>
+		<!-- Envía cada línea de log por OTLP, con el traceId y el spanId de la petición que la generó -->
+		<dependency>
+			<groupId>io.opentelemetry.instrumentation</groupId>
+			<artifactId>opentelemetry-logback-appender-1.0</artifactId>
+			<version>${opentelemetry-logback-appender.version}</version>
+		</dependency>
+		<!-- Un span por cada consulta SQL dentro de la traza (qué consulta, cuánto tardó) -->
+		<dependency>
+			<groupId>net.ttddyy.observation</groupId>
+			<artifactId>datasource-micrometer-spring-boot</artifactId>
+			<version>${datasource-micrometer.version}</version>
 		</dependency>
 		<dependency>
 			<groupId>org.postgresql</groupId>
@@ -121,6 +142,17 @@
 			<groupId>com.tngtech.archunit</groupId>
 			<artifactId>archunit-junit5</artifactId>
 			<version>${archunit.version}</version>
+			<scope>test</scope>
+		</dependency>
+		<!-- Pruebas de observabilidad: @AutoConfigureTracing y registros de observaciones en memoria -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-opentelemetry-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>io.micrometer</groupId>
+			<artifactId>micrometer-observation-test</artifactId>
 			<scope>test</scope>
 		</dependency>
 		<!-- Servidor HTTP falso para probar el adaptador REST de la central de riesgo -->
