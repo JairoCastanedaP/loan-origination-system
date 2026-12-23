@@ -1,4 +1,4 @@
-package com.co.bank.credit.loan_origination_system.loanapplication.infrastructure.out.messaging.kafka;
+package com.co.bank.credit.loan_origination_system.loanapplication.infrastructure.out.messaging;
 
 import com.co.bank.credit.loan_origination_system.loanapplication.domain.event.LoanApplicationApproved;
 import com.co.bank.credit.loan_origination_system.loanapplication.domain.event.LoanApplicationDisbursed;
@@ -16,8 +16,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Convierte los eventos de dominio de la solicitud en mensajes de Kafka. Los eventos de otros
- * módulos no se publican en este tópico.
+ * Convierte los eventos de dominio de la solicitud en mensajes de integración. Los eventos de otros
+ * módulos no se publican en este destino.
  */
 public final class LoanApplicationEventMessageMapper {
 

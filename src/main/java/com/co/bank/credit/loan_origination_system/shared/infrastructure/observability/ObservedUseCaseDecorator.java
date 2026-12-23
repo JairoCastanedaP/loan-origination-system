@@ -1,5 +1,6 @@
 package com.co.bank.credit.loan_origination_system.shared.infrastructure.observability;
 
+import io.micrometer.common.KeyValue;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationRegistry;
 
@@ -29,6 +30,9 @@ public final class ObservedUseCaseDecorator implements InvocationHandler {
     /** Nombre de la observación: es el nombre de la métrica y el prefijo del span. */
     public static final String OBSERVATION_NAME = "loan.use-case";
 
+    /** Etiqueta con el nombre del caso de uso. */
+    public static final String USE_CASE_TAG = "use_case";
+
     private final Object target;
     private final String useCaseName;
     private final Supplier<ObservationRegistry> registry;
@@ -57,10 +61,15 @@ public final class ObservedUseCaseDecorator implements InvocationHandler {
         }
         // Etiquetas de baja cardinalidad (pocos valores posibles): sirven para agrupar métricas.
         // Nunca se etiqueta con ids o documentos: cada valor distinto crearía una serie nueva en Prometheus.
-        Observation observation = Observation.createNotStarted(OBSERVATION_NAME, registry.get())
-                .contextualName(useCaseName + "." + method.getName())
-                .lowCardinalityKeyValue("use_case", useCaseName)
-                .lowCardinalityKeyValue("method", method.getName());
+        // El contexto se arma antes de crear la observación: así los filtros (ObservationPredicate) ya ven el
+        // caso de uso al decidir si la registran
+        Observation observation = Observation.createNotStarted(OBSERVATION_NAME, () -> {
+            Observation.Context context = new Observation.Context();
+            context.setContextualName(useCaseName + "." + method.getName());
+            context.addLowCardinalityKeyValue(KeyValue.of(USE_CASE_TAG, useCaseName));
+            context.addLowCardinalityKeyValue(KeyValue.of("method", method.getName()));
+            return context;
+        }, registry.get());
         // observe() abre el span, lo deja como actual mientras corre el caso de uso (así los logs llevan su
         // traceId), registra la excepción si la hay y lo cierra al final
         return observation.observeChecked(() -> {

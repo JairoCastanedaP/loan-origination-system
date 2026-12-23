@@ -28,13 +28,20 @@ updates:
       interval: weekly
       day: monday
 
-  # Imágenes de docker-compose.yml (postgres, mysql, kafka, kafka-ui)
+  # Imágenes de docker-compose.yml (postgres, mysql, kafka, rabbitmq, kafka-ui...)
   - package-ecosystem: docker-compose
     directory: /
     target-branch: develop
     schedule:
       interval: weekly
       day: monday
+    # Una versión mayor de una base de datos cambia el formato de los datos del volumen (PostgreSQL 18+
+    # incluso la carpeta) y no se puede deshacer: se migra a propósito, no por un PR automático
+    ignore:
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "mysql"
+        update-types: ["version-update:semver-major"]
 
   # Actions de .github/workflows
   - package-ecosystem: github-actions
