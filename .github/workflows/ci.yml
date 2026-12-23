@@ -287,8 +287,11 @@ jobs:
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}:${VERSION}"
-          mv dist/loan-origination-system-*.jar "dist/loan-origination-system-${VERSION}.jar"
-          gh release create "$GITHUB_REF_NAME" "dist/loan-origination-system-${VERSION}.jar" \
+          # El jar se publica con la versión del tag; si ya se llama así (pom = tag), no se renombra
+          JAR="dist/loan-origination-system-${VERSION}.jar"
+          SOURCE=$(ls dist/loan-origination-system-*.jar)
+          if [ "$SOURCE" != "$JAR" ]; then mv "$SOURCE" "$JAR"; fi
+          gh release create "$GITHUB_REF_NAME" "$JAR" \
             --title "$GITHUB_REF_NAME" \
             --generate-notes \
             --notes "Imagen Docker: \`docker pull ${IMAGE}\`"
