@@ -7,8 +7,8 @@
 Gestiona la solicitud de crédito desde la radicación hasta el desembolso: requisitos, pago del estudio, evaluación de riesgo, observaciones y subsanación, decisión del analista o del comité, plan de pagos y encuesta de satisfacción.
 
 ![Java](https://img.shields.io/badge/Java-25-ED8B00?logo=openjdk&logoColor=white)
-![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.1.4-6DB33F?logo=springboot&logoColor=white)
-![Maven](https://img.shields.io/badge/Maven-3.10.1-C71A36?logo=apachemaven&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2.1-6DB33F?logo=springboot&logoColor=white)
+![Maven](https://img.shields.io/badge/Maven-3.10.3-C71A36?logo=apachemaven&logoColor=white)
 ![JUnit](https://img.shields.io/badge/JUnit-6-25A162?logo=junit5&logoColor=white)
 ![ArchUnit](https://img.shields.io/badge/ArchUnit-1.5.1-blue)
 [![CI/CD](https://github.com/JairoCastanedaP/loan-origination-system/actions/workflows/ci.yml/badge.svg)](https://github.com/JairoCastanedaP/loan-origination-system/actions/workflows/ci.yml)
@@ -210,14 +210,14 @@ Cada módulo se divide en `domain`, `application` e `infrastructure`. Las prueba
 | Componente | Tecnología |
 |---|---|
 | Lenguaje | Java 25 |
-| Framework | Spring Boot 4.1.4 |
-| Build | Maven 3.10.1 (wrapper incluido) |
+| Framework | Spring Boot 4.2.1 |
+| Build | Maven 3.10.3 (wrapper incluido) |
 | API | Spring Web MVC, Jakarta Validation, springdoc-openapi 3.2.1 (Swagger UI) |
 | Pruebas | JUnit 6, AssertJ, Mockito, MockMvc, Testcontainers, ArchUnit 1.5.1, JaCoCo 0.8.15 |
 | Observabilidad | OpenTelemetry (OTLP), Micrometer (métricas y tracing), datasource-micrometer (SQL), Spring Boot Actuator y logs estructurados ECS; Grafana, Prometheus, Tempo y Loki (`grafana/otel-lgtm`) |
 | CI/CD y seguridad | GitHub Actions, GitHub Container Registry, Trivy, CodeQL, Dependabot, Bruno CLI |
 | Persistencia | Spring Data JPA, Hibernate, PostgreSQL 16 o MySQL 8.4 (por perfil) |
-| Mensajería | Transactional Outbox; Spring for Apache Kafka, Kafka 3.9 (KRaft) y Kafka UI; Spring AMQP y RabbitMQ 4.4 (con consola de administración) |
+| Mensajería | Transactional Outbox; Spring for Apache Kafka, Kafka 4.3 (KRaft) y Kafka UI; Spring for RabbitMQ y RabbitMQ 4.4 (con consola de administración) |
 | Contenedores | Docker (imagen multi-stage de la API) y Docker Compose |
 
 ## ▶️ Cómo ejecutar

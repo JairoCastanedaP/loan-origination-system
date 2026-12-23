@@ -197,7 +197,7 @@ Sigue el diseño de la clase 08 del curso (*Adapters - Integrations*).
 
 Sigue el diseño de la clase 09 del curso (*Kafka Adapter*).
 
-- `docker-compose.yml` suma Kafka 3.9 en modo KRaft, sin Zookeeper (puerto 9092), y Kafka UI (puerto 7086).
+- `docker-compose.yml` suma Kafka 3.9 (hoy 4.3) en modo KRaft, sin Zookeeper (puerto 9092), y Kafka UI (puerto 7086).
 - **Publicación:**
   - `LoanApplicationEventKafkaPublisher` es un adaptador de salida que escucha los eventos de dominio (eventos de Spring).
   - Publica los de la solicitud en el tópico `loan-application-events` como JSON (`LoanApplicationEventMessage`), con el id de la solicitud como clave para conservar el orden.
@@ -380,3 +380,12 @@ Objetivo: que ningún evento se pierda ni se publique sin que el cambio de negoc
 **Cierre: versión 1.2.0**
 
 - `pom.xml` en `1.2.0`. Fusión en `develop` y `main`, y tag `v1.2.0`.
+
+### Mantenimiento — Spring Boot 4.2.1 (rama `chore/spring-boot-4.2`)
+
+- Dependabot propuso en un solo PR Spring Boot 4.1.4 → **4.2.1**, springdoc 3.3.0, el appender de OpenTelemetry 2.34.0-alpha, lz4-java 1.16.0, JaCoCo 0.8.16 y Maven 3.10.3. El PR no compilaba.
+- **Causa:** en Spring Boot 4.2, `spring-boot-starter-amqp` pasó a ser un cliente genérico de AMQP 1.0 y RabbitMQ quedó en su propio módulo. Dependabot solo cambia versiones, no código, así que el PR se cerró y la actualización se hizo a mano:
+  - `spring-boot-starter-amqp` → `spring-boot-starter-rabbitmq`.
+  - `org.springframework.boot.amqp.*` → `org.springframework.boot.rabbitmq.*` (indicador de salud y exclusión de la autoconfiguración en el perfil `memory`).
+- Antes, desde Dependabot: Kafka 3.9 → **4.3.1** (sin cambios: el proyecto ya usaba KRaft) y Grafana otel-lgtm 0.44.0.
+- Se hizo antes de la fase 12 para construir la seguridad sobre la versión nueva y probarla una sola vez.
