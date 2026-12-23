@@ -57,6 +57,13 @@ class HexagonalArchitectureTest {
             .allowEmptyShould(true);
 
     @ArchTest
+    static final ArchRule observabilityOnlyInInfrastructure = noClasses()
+            .that().resideOutsideOfPackage(INFRASTRUCTURE)
+            .should().dependOnClassesThat().resideInAnyPackage("io.micrometer..", "io.opentelemetry..")
+            .because("las trazas y métricas se agregan desde afuera (decorador de casos de uso y listeners de "
+                    + "eventos): el dominio y los casos de uso no conocen Micrometer ni OpenTelemetry");
+
+    @ArchTest
     static final ArchRule springOnlyInInfrastructure = noClasses()
             .that().resideOutsideOfPackage(INFRASTRUCTURE)
             .and().doNotBelongToAnyOf(LoanOriginationSystemApplication.class)

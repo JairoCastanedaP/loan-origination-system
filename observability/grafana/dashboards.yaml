@@ -1,0 +1,12 @@
+# Provisioning de Grafana: carga como código los dashboards JSON de la carpeta montada.
+# Un cambio en el JSON se ve al recargar (updateIntervalSeconds); lo que se edite en la UI no se guarda aquí.
+apiVersion: 1
+providers:
+  - name: "Loan Origination System"
+    folder: "Loan Origination System"
+    type: file
+    disableDeletion: true
+    updateIntervalSeconds: 30
+    options:
+      path: /otel-lgtm/grafana/conf/provisioning/dashboards/loan-origination
+      foldersFromFilesStructure: false

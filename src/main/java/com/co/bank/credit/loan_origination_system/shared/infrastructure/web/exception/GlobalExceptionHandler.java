@@ -7,12 +7,14 @@ import com.co.bank.credit.loan_origination_system.shared.application.exception.S
 import com.co.bank.credit.loan_origination_system.shared.domain.exception.BusinessRuleException;
 import com.co.bank.credit.loan_origination_system.shared.domain.exception.DomainException;
 import jakarta.servlet.http.HttpServletRequest;
+import com.co.bank.credit.loan_origination_system.shared.infrastructure.observability.CurrentTrace;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -29,15 +31,23 @@ import java.util.Map;
  * <ul>
  *   <li>400: datos de entrada inválidos (DTO, Command o Value Object).</li>
  *   <li>404: recurso inexistente.</li>
+ *   <li>405: método HTTP no permitido en la ruta.</li>
  *   <li>409: recurso duplicado.</li>
  *   <li>422: regla de negocio incumplida, con su código (RN-xx).</li>
  *   <li>503: un servicio externo (por ejemplo, la central de riesgo) no está disponible; se puede reintentar.</li>
  * </ul>
+ * Cada error lleva el {@code traceId} de la petición para encontrar su traza y sus logs.
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    private final CurrentTrace currentTrace;
+
+    public GlobalExceptionHandler(CurrentTrace currentTrace) {
+        this.currentTrace = currentTrace;
+    }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidation(MethodArgumentNotValidException ex,
@@ -109,6 +119,13 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.NOT_FOUND, null, "Ruta no encontrada", request, null);
     }
 
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> handleMethodNotSupported(HttpRequestMethodNotSupportedException ex,
+                                                                  HttpServletRequest request) {
+        String message = "El método %s no está permitido en esta ruta".formatted(ex.getMethod());
+        return build(HttpStatus.METHOD_NOT_ALLOWED, null, message, request, null);
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleUnexpected(Exception ex, HttpServletRequest request) {
         log.error("Unexpected error on {}", request.getRequestURI(), ex);
@@ -119,7 +136,7 @@ public class GlobalExceptionHandler {
     private ResponseEntity<ErrorResponse> build(HttpStatus status, String code, String message,
                                                 HttpServletRequest request, Map<String, String> fieldErrors) {
         ErrorResponse body = new ErrorResponse(Instant.now(), status.value(), status.getReasonPhrase(), code,
-                message, request.getRequestURI(), fieldErrors);
+                message, request.getRequestURI(), fieldErrors, currentTrace.traceId().orElse(null));
         return ResponseEntity.status(status).body(body);
     }
 }

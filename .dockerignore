@@ -35,3 +35,7 @@ Dockerfile
 
 # --- El wrapper (distributionType=only-script) descarga Maven solo; no se necesita un jar del wrapper
 .mvn/wrapper/maven-wrapper.jar
+
+# --- Configuración de los contenedores de apoyo (dashboards de Grafana, stubs de la central de riesgo)
+observability
+risk-bureau-stub

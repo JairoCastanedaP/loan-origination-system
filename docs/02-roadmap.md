@@ -27,6 +27,10 @@ Este roadmap muestra cómo evoluciona el Loan Origination System, fase por fase.
 | 07 | architecture/07-integrations | Eventos de la solicitud a Kafka, consumidor de notificaciones y job de vencimiento | ✅ |
 | 08 | architecture/08-rubric-alignment | Ajustes a la rúbrica: decorador transaccional, consumidor idempotente, contract test, JaCoCo, Actuator y CI | ✅ |
 | 09 | architecture/09-integrations-packaging | Imagen Docker de la app, CI/CD, central de riesgo REST con Resilience4j y release v1.0.0 | ✅ |
+| 10 | architecture/10-observability | Observabilidad con OpenTelemetry: trazas, métricas y logs correlacionados; Grafana con dashboard como código. Release v1.1.0 | ✅ |
+| 11 | architecture/11-outbox-rabbitmq | Patrón Outbox para publicar eventos sin perderlos y RabbitMQ como broker intercambiable con Kafka | ⏳ |
+| 12 | architecture/12-security | Spring Security con JWT y roles en el adaptador REST | ⏳ |
+| 13 | architecture/13-nosql | MongoDB como segundo motor de persistencia sobre un puerto existente | ⏳ |
 
 ## 4. Detalle de las fases
 
@@ -302,3 +306,32 @@ Rama `architecture/09-integrations-packaging`. Se planeó en cuatro partes, cada
 - Fusión de la fase en `develop` y en `main`. El push a `main` ejecuta el pipeline completo y publica la imagen en GHCR (`latest` y `sha-…`).
 - El tag `v1.0.0` publica la imagen `1.0.0` y crea el GitHub Release con el jar y las notas.
 - README: insignia de versión enlazada a los releases.
+
+### 10 — Observabilidad con OpenTelemetry
+
+Objetivo: poder responder qué pasó con cualquier petición y por qué, con las tres señales (trazas, métricas y logs) unidas por el `traceId`, usando el estándar de la industria (OpenTelemetry/OTLP) y sin que el dominio ni los casos de uso conozcan la instrumentación.
+
+- **Exportación OTLP:** `spring-boot-starter-opentelemetry` (Micrometer Tracing con el puente a OpenTelemetry y Micrometer OTLP). Trazas, métricas y logs van al colector en `OTLP_ENDPOINT`. Apagada por defecto (`OTLP_EXPORT_ENABLED=false`) para que las pruebas, el CI y `./mvnw` sin colector no dependan de él.
+- **Trazas distribuidas:**
+  - HTTP de entrada (filtro de observación de Spring) y `RestClient` hacia la central de riesgo.
+  - Un span por caso de uso con `ObservedUseCaseDecorator`, aplicado junto al decorador transaccional (la observación queda por fuera, así incluye el commit).
+  - Un span por consulta SQL con `datasource-micrometer`, sin los valores de los parámetros.
+  - Kafka con `observation-enabled`: el `traceparent` viaja en los headers y la traza sigue del productor al consumidor de notificaciones.
+  - Muestreo del 100 % configurable con `TRACING_SAMPLING_PROBABILITY`.
+- **Métricas:**
+  - RED de la API (`http.server.requests`) y de cada caso de uso (`loan.use-case`), con histogramas para percentiles.
+  - De negocio en `LoanApplicationMetricsRecorder` (adaptador que escucha los eventos de dominio): `loan.applications.transitions{from,to}`, montos aprobados por analista o comité y montos desembolsados. Las series se crean en cero al arrancar para que `increase()` no pierda el primer incremento.
+  - Dependencias: circuit breaker, cliente HTTP, consultas y conexiones JDBC, productor y consumidor de Kafka.
+- **Logs:** JSON con formato ECS en contenedor (`LOG_FORMAT`), con `traceId` y `spanId`. `OpenTelemetryLogsConfig` instala el appender de OpenTelemetry en Logback para enviarlos a Loki.
+- **Correlación hacia el cliente:** header `X-Trace-Id` en todas las respuestas (`TraceIdResponseFilter`) y `traceId` en el cuerpo de los errores.
+- **Kubernetes:** probes en `/livez` y `/readyz`.
+- **Stack local:** servicio `observability` en `docker-compose.yml` (perfil `observability`) con `grafana/otel-lgtm`: colector OpenTelemetry, Prometheus, Tempo, Loki y Grafana. Dashboard provisionado como código en `observability/grafana`: negocio, RED de la API, casos de uso, dependencias, trazas lentas o con error y logs WARN/ERROR.
+- **Arquitectura:** nueva regla de ArchUnit: Micrometer y OpenTelemetry solo en `infrastructure`.
+- **Ajuste encontrado en el camino:** un método HTTP no soportado respondía 500; ahora responde 405.
+- **Pruebas nuevas:** `ObservedUseCaseDecoratorTest`, `LoanApplicationMetricsRecorderTest` y `ObservabilityApiTest` (traceId en header y errores, un traceId por petición, timer por caso de uso y resultado, probes y 405).
+
+**Hallazgo que muestran las trazas** (para la fase 11): en la radicación, los envíos a Kafka ocurren antes de los `insert`/`update` de la transacción. Si la transacción falla después, el evento ya salió; si Kafka falla, el cambio se guarda pero el evento se pierde. Es el problema de la doble escritura que resuelve el patrón **Outbox**. Además, en la evaluación de riesgo la conexión a la base queda tomada mientras se espera a la central (3,6 s con la central caída y sus reintentos).
+
+**Cierre: versión 1.1.0**
+
+- `pom.xml` en `1.1.0`. Fusión en `develop` y `main`, y tag `v1.1.0`, que publica la imagen y el release.

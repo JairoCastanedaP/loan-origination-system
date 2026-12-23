@@ -23,5 +23,8 @@ public record ErrorResponse(
         @Schema(description = "Ruta de la petición", example = "/api/v1/loan-applications")
         String path,
         @Schema(description = "Errores por campo (solo en errores de validación)")
-        Map<String, String> fieldErrors) {
+        Map<String, String> fieldErrors,
+        @Schema(description = "Identificador de la traza: con él se encuentran en Grafana la traza y los logs del error",
+                example = "4bf92f3577b34da6a3ce929d0e0e4736")
+        String traceId) {
 }

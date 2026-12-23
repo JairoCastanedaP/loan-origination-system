@@ -13,12 +13,14 @@ Gestiona la solicitud de crédito desde la radicación hasta el desembolso: requ
 ![ArchUnit](https://img.shields.io/badge/ArchUnit-1.5.1-blue)
 [![CI/CD](https://github.com/JairoCastanedaP/loan-origination-system/actions/workflows/ci.yml/badge.svg)](https://github.com/JairoCastanedaP/loan-origination-system/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/JairoCastanedaP/loan-origination-system/actions/workflows/codeql.yml/badge.svg)](https://github.com/JairoCastanedaP/loan-origination-system/actions/workflows/codeql.yml)
-![Pruebas](https://img.shields.io/badge/pruebas-438%20pasando-brightgreen)
+![Pruebas](https://img.shields.io/badge/pruebas-450%20pasando-brightgreen)
 ![Cobertura](https://img.shields.io/badge/cobertura%20domain%2Bapplication-94%25-brightgreen)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
 ![MySQL](https://img.shields.io/badge/MySQL-8.4-4479A1?logo=mysql&logoColor=white)
 ![Kafka](https://img.shields.io/badge/Kafka-3.9-231F20?logo=apachekafka&logoColor=white)
 ![OpenAPI](https://img.shields.io/badge/OpenAPI-Swagger%20UI-85EA2D?logo=swagger&logoColor=black)
+![OpenTelemetry](https://img.shields.io/badge/OpenTelemetry-OTLP-000000?logo=opentelemetry&logoColor=white)
+![Grafana](https://img.shields.io/badge/Grafana-Tempo%20%C2%B7%20Loki%20%C2%B7%20Prometheus-F46800?logo=grafana&logoColor=white)
 [![Release](https://img.shields.io/github/v/release/JairoCastanedaP/loan-origination-system?label=versi%C3%B3n)](https://github.com/JairoCastanedaP/loan-origination-system/releases)
 
 </div>
@@ -43,6 +45,7 @@ Proyecto final del curso **Hexagonal Architecture with Java & Spring** (Galaxy T
 | 07 | `architecture/07-integrations` | Eventos a Kafka, notificaciones y job de vencimiento | ✅ |
 | 08 | `architecture/08-rubric-alignment` | Rúbrica: transacciones con decorador, consumidor idempotente, contract test con Testcontainers, JaCoCo, Actuator, CI y MySQL como segunda base | ✅ |
 | 09 | `architecture/09-integrations-packaging` | Imagen Docker de la app, CI/CD con publicación en GHCR, central de riesgo REST con Resilience4j y release **v1.0.0** | ✅ |
+| 10 | `architecture/10-observability` | Observabilidad con OpenTelemetry: trazas distribuidas (HTTP, SQL, central de riesgo y Kafka), métricas de negocio y RED, logs JSON correlacionados y Grafana con dashboard como código. Release **v1.1.0** | ✅ |
 
 El detalle de cada fase está en el [roadmap](docs/02-roadmap.md). La carga y exportación en CSV (RF-23 y RF-24, prioridad *Could*) quedan para una versión posterior.
 
@@ -180,13 +183,17 @@ src/main/java/com/co/bank/credit/loan_origination_system/
 │   ├── domain/            LoanApplication, estados, CreditPolicy, eventos, amortización
 │   ├── application/       port/in, port/out, service
 │   └── infrastructure/    config, in/rest, in/event, in/messaging, in/scheduler,
-│                          out/persistence (jpa y memoria), out/messaging/kafka, out/riskbureau
+│                          out/persistence (jpa y memoria), out/messaging/kafka, out/riskbureau,
+│                          out/metrics
 ├── customer/          Cliente
 ├── creditproduct/     Producto de crédito
 ├── survey/            Encuesta de satisfacción
 ├── statistics/        Estadísticas (RF-22)
 ├── notification/      Notificaciones al cliente desde Kafka (RF-20), idempotentes
-└── shared/            AggregateRoot, DomainEvent, VOs, excepciones y puertos comunes
+└── shared/            AggregateRoot, DomainEvent, VOs, excepciones y puertos comunes;
+                       en infrastructure: web, transacciones y observabilidad (decorador, traceId, logs OTLP)
+observability/grafana/  Dashboard de Grafana y su provisioning, como código
+risk-bureau-stub/       Stubs de WireMock de la central de riesgo
 ```
 
 Cada módulo se divide en `domain`, `application` e `infrastructure`. Las pruebas replican la misma estructura en `src/test/java`.
@@ -200,7 +207,7 @@ Cada módulo se divide en `domain`, `application` e `infrastructure`. Las prueba
 | Build | Maven 3.10.1 (wrapper incluido) |
 | API | Spring Web MVC, Jakarta Validation, springdoc-openapi 3.2.1 (Swagger UI) |
 | Pruebas | JUnit 6, AssertJ, Mockito, MockMvc, Testcontainers, ArchUnit 1.5.1, JaCoCo 0.8.15 |
-| Observabilidad | Spring Boot Actuator |
+| Observabilidad | OpenTelemetry (OTLP), Micrometer (métricas y tracing), datasource-micrometer (SQL), Spring Boot Actuator y logs estructurados ECS; Grafana, Prometheus, Tempo y Loki (`grafana/otel-lgtm`) |
 | CI/CD y seguridad | GitHub Actions, GitHub Container Registry, Trivy, CodeQL, Dependabot, Bruno CLI |
 | Persistencia | Spring Data JPA, Hibernate, PostgreSQL 16 o MySQL 8.4 (por perfil) |
 | Mensajería | Spring for Apache Kafka, Kafka 3.9 (KRaft) y Kafka UI |
@@ -290,7 +297,7 @@ Con la API en modo `rest`:
 ./mvnw clean verify
 ```
 
-Ejecuta las 438 pruebas y verifica que la cobertura de domain y application sea de al menos 70 % (hoy 94 %). El contract test con PostgreSQL y MySQL usa Testcontainers, así que Docker debe estar encendido. Reportes: [`docs/reports/test-report.md`](docs/reports/test-report.md) y [`docs/reports/coverage/index.html`](docs/reports/coverage/index.html).
+Ejecuta las 450 pruebas y verifica que la cobertura de domain y application sea de al menos 70 % (hoy 94 %). El contract test con PostgreSQL y MySQL usa Testcontainers, así que Docker debe estar encendido. Reportes: [`docs/reports/test-report.md`](docs/reports/test-report.md) y [`docs/reports/coverage/index.html`](docs/reports/coverage/index.html).
 
 <details>
 <summary><b>Otras opciones</b></summary>
@@ -335,9 +342,9 @@ Ejecuta las 438 pruebas y verifica que la cobertura de domain y application sea 
 | GET | `/api/v1/loan-applications/{id}/notifications` | Notificaciones enviadas al cliente (RF-20) |
 | GET | `/api/v1/statistics` | Consultar estadísticas (RF-22) |
 
-Errores: 400 datos inválidos, 404 no encontrado, 409 duplicado, 422 regla de negocio incumplida (con el código de la regla en `code`) y 503 servicio externo no disponible (`RISK_BUREAU_UNAVAILABLE`).
+Errores: 400 datos inválidos, 404 no encontrado, 405 método no permitido, 409 duplicado, 422 regla de negocio incumplida (con el código de la regla en `code`) y 503 servicio externo no disponible (`RISK_BUREAU_UNAVAILABLE`). Cada error trae el `traceId` de la petición, y todas las respuestas lo devuelven en el header `X-Trace-Id`.
 
-Monitoreo (Actuator): `GET /actuator/health` (app, base de datos, Kafka y el circuit breaker de la central), `/actuator/info`, `/actuator/metrics`, `/actuator/circuitbreakers` y `/actuator/retries`.
+Monitoreo (Actuator): `GET /actuator/health` (app, base de datos, Kafka y el circuit breaker de la central), `/livez` y `/readyz` (probes de Kubernetes), `/actuator/info`, `/actuator/metrics`, `/actuator/circuitbreakers` y `/actuator/retries`.
 
 **Tópicos de Kafka**
 
@@ -348,13 +355,65 @@ Monitoreo (Actuator): `GET /actuator/health` (app, base de datos, Kafka y el cir
 
 </details>
 
+## 🔭 Observabilidad
+
+Observar un sistema es poder responder **qué pasó con una petición y por qué**, sin agregar código para averiguarlo. La API emite las tres señales con el estándar **OpenTelemetry** y las une con el mismo `traceId`:
+
+| Señal | Responde | En este proyecto |
+|---|---|---|
+| **Trazas** | ¿Por dónde pasó y dónde tardó? | Un span por petición HTTP, por caso de uso, por consulta SQL, por llamada a la central de riesgo y por mensaje de Kafka (del productor al consumidor de notificaciones) |
+| **Métricas** | ¿Cuánto y con qué tendencia? | RED de la API y de cada caso de uso (peticiones, errores, latencia p95), métricas de negocio (aprobadas, negadas, montos), circuit breaker, pool de conexiones y Kafka |
+| **Logs** | ¿Qué pasó exactamente? | JSON (formato ECS) con `traceId` y `spanId` en cada línea |
+
+```mermaid
+flowchart LR
+    subgraph API[API Spring Boot]
+        A[Micrometer<br/>Observation API] --> B[OpenTelemetry SDK]
+        L[Logback] --> B
+    end
+    B -- OTLP :4318 --> C[Colector<br/>OpenTelemetry]
+    C --> P[(Prometheus<br/>métricas)]
+    C --> T[(Tempo<br/>trazas)]
+    C --> K[(Loki<br/>logs)]
+    P & T & K --> G[Grafana]
+```
+
+La app solo conoce el protocolo **OTLP**: cambiar Grafana por Datadog, New Relic, Elastic o Dynatrace es cambiar `OTLP_ENDPOINT`, sin tocar código. Es el mismo principio de los puertos y adaptadores, aplicado a la infraestructura.
+
+**Cómo se instrumenta sin ensuciar el dominio** (ArchUnit prohíbe Micrometer y OpenTelemetry fuera de `infrastructure`):
+- `ObservedUseCaseDecorator` envuelve cada caso de uso, igual que el decorador transaccional: un span y el timer `loan.use-case` por llamada, con su resultado (`error=none` o el nombre de la excepción).
+- `LoanApplicationMetricsRecorder` escucha los eventos de dominio y cuenta las transiciones de estado y los montos aprobados y desembolsados.
+- HTTP, `RestClient`, JDBC y Kafka se instrumentan solos al activar la observación; el contexto viaja con el estándar W3C (`traceparent`) en los headers HTTP y de Kafka.
+
+**Levantarlo:**
+
+```bash
+OTLP_EXPORT_ENABLED=true docker compose --profile app --profile observability up -d --build
+```
+
+Grafana queda en [localhost:3000](http://localhost:3000), sin login, con el dashboard **Loan Origination System** como inicio ([`observability/grafana/dashboards`](observability/grafana/dashboards), versionado como código). Con `./mvnw`: `OTLP_EXPORT_ENABLED=true ./mvnw spring-boot:run` envía a `localhost:4318`.
+
+<details>
+<summary><b>🔍 Recorrido para la demo</b></summary>
+
+1. Ejecutar la colección de Bruno: el dashboard muestra solicitudes aprobadas y negadas, tasa de aprobación, montos, tráfico, errores y latencia p95 por ruta y por caso de uso.
+2. En *Trazas lentas o con error*, abrir una traza de `risk-assessment`: se ve la cascada HTTP → `AssessRiskService.assess` → consultas SQL → `http get` a la central, con el tiempo de cada tramo.
+3. Abrir una radicación (`submission`): el span `loan-application-events send` tiene como hijo el `process` del consumidor de notificaciones. La traza cruza Kafka.
+4. Desde cualquier span, *Logs for this span* abre en Loki los logs de esa petición.
+5. `docker compose stop risk-bureau` y evaluar de nuevo: la traza muestra los **3 reintentos** de 1 s, el panel del circuit breaker pasa a `open` y los logs `WARN` aparecen con su `traceId`. `docker compose start risk-bureau` lo recupera.
+6. Copiar el `X-Trace-Id` de una respuesta (o el `traceId` de un error) y buscarlo en *Explore → Tempo*.
+
+</details>
+
+En las pruebas, el CI y `./mvnw` sin colector la exportación está apagada (`OTLP_EXPORT_ENABLED=false` por defecto): la app no intenta conectarse a nada. El muestreo es del 100 % para la demo; en producción con mucho tráfico se baja con `TRACING_SAMPLING_PROBABILITY`.
+
 ## 🚀 CI/CD
 
 Cada push o pull request ejecuta el pipeline de [`.github/workflows/ci.yml`](.github/workflows/ci.yml). La imagen se construye **una sola vez**; lo que se publica es exactamente lo que pasó el escaneo y las pruebas de punta a punta.
 
 ```mermaid
 flowchart LR
-    A[Push o PR] --> B[Build y pruebas<br/>438 pruebas · JaCoCo ≥ 70 %]
+    A[Push o PR] --> B[Build y pruebas<br/>450 pruebas · JaCoCo ≥ 70 %]
     B --> C[Imagen Docker<br/>construida una vez]
     C --> D[Trivy<br/>HIGH/CRITICAL corregibles = falla]
     D --> E1[E2E postgres]
@@ -401,18 +460,18 @@ docker pull ghcr.io/jairocastanedap/loan-origination-system:latest
 | **Driven** (2) | JPA con entidades y mappers propios, que funciona sobre PostgreSQL o MySQL; los eventos salen por `PublishDomainEventsPort` y se publican en Kafka; la central de riesgo es un cliente REST (`RestClient`) con Resilience4j |
 | **Plug & Play** (2) | Perfiles `postgres` ↔ `mysql` ↔ `memory` (todos los puertos de persistencia), `KAFKA_ENABLED=true/false` y `RISK_BUREAU_MODE=simulated/rest`, sin recompilar (ver abajo) |
 | **Testing** (3) | Dominio sin Spring, servicios con fakes, API con MockMvc, Kafka con mocks, **contract test** del puerto de clientes que heredan la implementación en memoria y la JPA (PostgreSQL y MySQL con **Testcontainers**), **ArchUnit** y **JaCoCo 94 %** |
-| **Otros** (2) | CQRS (puertos de comando y de consulta separados), patrón Decorator para transacciones, observabilidad con **Actuator**, resiliencia con reintentos y DLT, y **CI/CD con GitHub Actions**: pruebas, imagen escaneada con Trivy, E2E con Bruno en los tres perfiles, publicación en GHCR y releases por tag, más CodeQL y Dependabot |
+| **Otros** (2) | CQRS (puertos de comando y de consulta separados), patrón Decorator para transacciones y observación, **observabilidad con OpenTelemetry** (trazas distribuidas, métricas de negocio y RED, logs JSON correlacionados por `traceId`, Grafana con dashboard como código), resiliencia con reintentos y DLT, y **CI/CD con GitHub Actions**: pruebas, imagen escaneada con Trivy, E2E con Bruno en los tres perfiles, publicación en GHCR y releases por tag, más CodeQL y Dependabot |
 
 <details>
 <summary><b>🔌 Demostración de Plug &amp; Play</b></summary>
 
 1. Arrancar con PostgreSQL y Kafka (`./mvnw spring-boot:run`), registrar datos con la colección de Bruno y ver el evento en [Kafka UI](http://localhost:7086) y las notificaciones en `GET /loan-applications/{id}/notifications`.
 2. Detener y arrancar con la otra implementación, sin recompilar:
-   - MySQL en lugar de PostgreSQL (`docker compose --profile mysql up -d`): `java -jar target/loan-origination-system-1.0.0.jar --spring.profiles.active=mysql`
-   - Persistencia en memoria y sin Kafka: `java -jar target/loan-origination-system-1.0.0.jar --spring.profiles.active=memory`
-   - PostgreSQL sin Kafka: `KAFKA_ENABLED=false java -jar target/loan-origination-system-1.0.0.jar`
+   - MySQL en lugar de PostgreSQL (`docker compose --profile mysql up -d`): `java -jar target/loan-origination-system-1.1.0.jar --spring.profiles.active=mysql`
+   - Persistencia en memoria y sin Kafka: `java -jar target/loan-origination-system-1.1.0.jar --spring.profiles.active=memory`
+   - PostgreSQL sin Kafka: `KAFKA_ENABLED=false java -jar target/loan-origination-system-1.1.0.jar`
    - Con la API en contenedor, la misma imagen y otro perfil: `APP_PROFILE=memory docker compose --profile app up -d app`
-   - Central de riesgo REST en lugar de la simulada: `RISK_BUREAU_MODE=rest java -jar target/loan-origination-system-1.0.0.jar`
+   - Central de riesgo REST en lugar de la simulada: `RISK_BUREAU_MODE=rest java -jar target/loan-origination-system-1.1.0.jar`
 3. Repetir el flujo: los casos de uso son los mismos, solo cambian los adaptadores.
 4. Ejecutar los contract tests: el de clientes pasa contra la implementación en memoria y contra el mismo adaptador JPA en PostgreSQL y en MySQL; el de la central de riesgo, contra el adaptador simulado y contra el REST con WireMock: `./mvnw test -Dtest='*ContractTest'`
 
