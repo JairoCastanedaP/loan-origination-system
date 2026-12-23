@@ -232,14 +232,15 @@ jobs:
       - name: Cargar la imagen en Docker
         run: docker load --input ${{ runner.temp }}/image.tar
 
-      # Calcula los tags: main → latest y sha-xxxxxxx; v1.2.3 → 1.2.3, 1.2 y sha-xxxxxxx
+      # Calcula los tags: main → latest y sha-xxxxxxx; v1.2.3 → 1.2.3, 1.2, latest y sha-xxxxxxx.
+      # latest se ata a main de forma explícita: la rama por defecto del repositorio es develop.
       - name: Tags de la imagen
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=sha
