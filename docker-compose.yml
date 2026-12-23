@@ -3,10 +3,10 @@
 # =====================================================================================================
 #
 #  Docker Compose crea a partir de este archivo:
-#    - un CONTENEDOR por cada servicio (postgres, mysql, kafka, kafka-ui, risk-bureau, observability, app);
+#    - un CONTENEDOR por cada servicio (postgres, mysql, kafka, rabbitmq, kafka-ui, risk-bureau, observability, app);
 #    - una RED interna (loan-origination-system_default) donde los contenedores se encuentran por el
 #      nombre del servicio: la app llega a la base en "postgres:5432", no en "localhost";
-#    - los VOLÚMENES con nombre (postgres-data, mysql-data, observability-data), que guardan los datos fuera
+#    - los VOLÚMENES con nombre (postgres-data, mysql-data, rabbitmq-data, observability-data), que guardan los datos fuera
 #      del contenedor.
 #
 #  Uso:
@@ -16,6 +16,7 @@
 #    APP_PROFILE=memory docker compose --profile app up -d app    cambiar el perfil de la API (sin reconstruir)
 #    docker compose --profile app up -d --build              reconstruir la imagen de la API tras cambiar código
 #    docker compose --profile app --profile observability up -d   lo anterior + Grafana (trazas, métricas y logs)
+#    MESSAGING_BROKER=rabbitmq docker compose --profile app --profile rabbitmq up -d   eventos por RabbitMQ
 #    docker compose down                                     detener y borrar contenedores (los volúmenes quedan)
 #    docker compose down -v                                  ... y también los volúmenes: se pierden los datos
 #
@@ -114,6 +115,30 @@ services:
       retries: 12
 
   # ---------------------------------------------------------------------------------------------------
+  #  RabbitMQ: broker alternativo a Kafka (MESSAGING_BROKER=rabbitmq), con consola web en :15672
+  # ---------------------------------------------------------------------------------------------------
+  #  La API declara sola el exchange "loan-application-events", la cola de notificaciones y su cola de
+  #  mensajes fallidos (.dlq). En la consola (usuario y clave de .env) se ven los mensajes de cada cola.
+  rabbitmq:
+    image: rabbitmq:4.4-management-alpine
+    profiles: ["rabbitmq"]
+    # Nombre fijo del nodo: RabbitMQ guarda sus datos por nombre de host; así el volumen sirve al recrearlo
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:-loan_app}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-${DB_PASSWORD:?Define DB_PASSWORD en .env}}
+    ports:
+      - "127.0.0.1:5672:5672"     # AMQP: la API
+      - "127.0.0.1:15672:15672"   # consola web
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  # ---------------------------------------------------------------------------------------------------
   #  Kafka UI: consola web para ver tópicos y mensajes en http://localhost:7086
   # ---------------------------------------------------------------------------------------------------
   kafka-ui:
@@ -199,9 +224,13 @@ services:
       # El perfil de Spring se elige aquí, al crear el contenedor: postgres | mysql | memory
       SPRING_PROFILES_ACTIVE: ${APP_PROFILE:-postgres}
       TZ: America/Bogota            # hora de los logs; los datos se guardan en UTC
-      KAFKA_ENABLED: ${KAFKA_ENABLED:-true}
+      # Broker de los eventos (outbox): kafka | rabbitmq | none
+      MESSAGING_BROKER: ${MESSAGING_BROKER:-kafka}
       # Puertos internos de la red de Docker, no los publicados en tu equipo
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-loan_app}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-${DB_PASSWORD:?Define DB_PASSWORD en .env}}
       DB_HOST: postgres
       DB_PORT: 5432
       MYSQL_HOST: mysql
@@ -234,6 +263,9 @@ services:
       kafka:
         condition: service_healthy
         required: false
+      rabbitmq:
+        condition: service_healthy
+        required: false
       risk-bureau:
         condition: service_healthy
         required: false
@@ -248,4 +280,5 @@ services:
 volumes:
   postgres-data:
   mysql-data:
+  rabbitmq-data:
   observability-data:

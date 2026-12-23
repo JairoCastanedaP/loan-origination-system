@@ -8,9 +8,9 @@
 #                en PostgreSQL y MySQL) y verifica la cobertura mínima de JaCoCo (70 %).
 #    2. image    Construye la imagen Docker UNA sola vez y la escanea con Trivy: falla si tiene
 #                vulnerabilidades HIGH o CRITICAL que ya tengan corrección.
-#    3. e2e      Levanta esa misma imagen con docker compose en los perfiles postgres, mysql y memory
-#                (en paralelo; los dos primeros con la central de riesgo REST) y ejecuta la colección de
-#                Bruno: 41 peticiones con sus aserciones.
+#    3. e2e      Levanta esa misma imagen con docker compose en los perfiles postgres (con Kafka), mysql
+#                (con RabbitMQ) y memory (sin broker), en paralelo, los dos primeros con la central de riesgo
+#                REST, y ejecuta la colección de Bruno: 41 peticiones con sus aserciones.
 #    4. publish  Solo en main y en tags v*: publica en GitHub Container Registry la imagen ya probada.
 #    5. release  Solo en tags v*: crea el GitHub Release con el jar y las notas de los cambios.
 #
@@ -152,22 +152,25 @@ jobs:
   #  3. Pruebas de punta a punta: la imagen real con la colección de Bruno, en los tres perfiles
   # ---------------------------------------------------------------------------------------------------
   e2e:
-    name: E2E (${{ matrix.profile }})
+    name: E2E (${{ matrix.profile }} · ${{ matrix.broker }})
     needs: image
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false          # si falla un perfil, los otros terminan igual
       matrix:
         include:
-          - profile: postgres
+          - profile: postgres   # eventos por Kafka
+            broker: kafka
             compose: --profile app up -d --no-build --wait --wait-timeout 240
-          - profile: mysql
-            compose: --profile app --profile mysql up -d --no-build --wait --wait-timeout 240
-          - profile: memory     # sin base de datos, Kafka ni central externa: solo el contenedor de la app
+          - profile: mysql      # eventos por RabbitMQ: los dos brokers quedan probados de punta a punta
+            broker: rabbitmq
+            compose: --profile app --profile mysql --profile rabbitmq up -d --no-build --wait --wait-timeout 240
+          - profile: memory     # sin base de datos, broker ni central externa: solo el contenedor de la app
+            broker: none
             compose: --profile app up -d --no-build --no-deps --wait --wait-timeout 240 app
     env:
       APP_PROFILE: ${{ matrix.profile }}
-      KAFKA_ENABLED: ${{ matrix.profile == 'memory' && 'false' || 'true' }}
+      MESSAGING_BROKER: ${{ matrix.broker }}
       # postgres y mysql consultan la central de riesgo REST (contenedor WireMock); memory, la simulada en proceso
       RISK_BUREAU_MODE: ${{ matrix.profile == 'memory' && 'simulated' || 'rest' }}
       DB_PASSWORD: ci-only-password   # contenedores efímeros del runner; no es una credencial real
@@ -198,7 +201,7 @@ jobs:
 
       - name: Logs de la app si algo falla
         if: failure()
-        run: docker compose --profile app --profile mysql logs app
+        run: docker compose --profile app --profile mysql --profile rabbitmq logs app
 
       - name: Resultados de Bruno
         if: always()
@@ -209,7 +212,7 @@ jobs:
 
       - name: Apagar el entorno
         if: always()
-        run: docker compose --profile app --profile mysql down -v
+        run: docker compose --profile app --profile mysql --profile rabbitmq down -v
 
   # ---------------------------------------------------------------------------------------------------
   #  4. Publicar la imagen probada en GitHub Container Registry (ghcr.io)
