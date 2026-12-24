@@ -674,12 +674,12 @@ docker pull ghcr.io/jairocastanedap/loan-origination-system:latest
 
 1. Arrancar con PostgreSQL y Kafka (`./mvnw spring-boot:run`), registrar datos con la colección de Bruno y ver el evento en [Kafka UI](http://localhost:7086) y las notificaciones en `GET /loan-applications/{id}/notifications`.
 2. Detener y arrancar con la otra implementación, sin recompilar:
-   - MySQL en lugar de PostgreSQL (`docker compose --profile mysql up -d`): `java -jar target/loan-origination-system-1.3.0.jar --spring.profiles.active=mysql`
-   - Persistencia en memoria y sin Kafka: `java -jar target/loan-origination-system-1.3.0.jar --spring.profiles.active=memory`
-   - PostgreSQL sin broker: `MESSAGING_BROKER=none java -jar target/loan-origination-system-1.3.0.jar`
-   - RabbitMQ en lugar de Kafka (`docker compose --profile rabbitmq up -d`): `MESSAGING_BROKER=rabbitmq java -jar target/loan-origination-system-1.3.0.jar`
+   - MySQL en lugar de PostgreSQL (`docker compose --profile mysql up -d`): `java -jar target/loan-origination-system-1.3.1.jar --spring.profiles.active=mysql`
+   - Persistencia en memoria y sin Kafka: `java -jar target/loan-origination-system-1.3.1.jar --spring.profiles.active=memory`
+   - PostgreSQL sin broker: `MESSAGING_BROKER=none java -jar target/loan-origination-system-1.3.1.jar`
+   - RabbitMQ en lugar de Kafka (`docker compose --profile rabbitmq up -d`): `MESSAGING_BROKER=rabbitmq java -jar target/loan-origination-system-1.3.1.jar`
    - Con la API en contenedor, la misma imagen y otro perfil: `APP_PROFILE=memory docker compose --profile app up -d app`
-   - Central de riesgo REST en lugar de la simulada: `RISK_BUREAU_MODE=rest java -jar target/loan-origination-system-1.3.0.jar`
+   - Central de riesgo REST en lugar de la simulada: `RISK_BUREAU_MODE=rest java -jar target/loan-origination-system-1.3.1.jar`
    - Tokens de otro proveedor de identidad: la colección de Bruno con `--env-var TOKEN_URL=http://localhost:9000/oauth2/token`, contra la misma API sin reiniciarla
 3. Repetir el flujo: los casos de uso son los mismos, solo cambian los adaptadores.
 4. Ejecutar los contract tests: el de clientes pasa contra la implementación en memoria y contra el mismo adaptador JPA en PostgreSQL y en MySQL; el de la central de riesgo, contra el adaptador simulado y contra el REST con WireMock: `./mvnw test -Dtest='*ContractTest'`
