@@ -38,7 +38,6 @@ import com.co.bank.credit.loan_origination_system.loanapplication.infrastructure
 import com.co.bank.credit.loan_origination_system.loanapplication.infrastructure.in.rest.dto.request.AttachRequirementRequest;
 import com.co.bank.credit.loan_origination_system.loanapplication.infrastructure.in.rest.dto.request.CancellationRequest;
 import com.co.bank.credit.loan_origination_system.loanapplication.infrastructure.in.rest.dto.request.CreateLoanApplicationRequest;
-import com.co.bank.credit.loan_origination_system.loanapplication.infrastructure.in.rest.dto.request.DisbursementRequest;
 import com.co.bank.credit.loan_origination_system.loanapplication.infrastructure.in.rest.dto.request.ObservationRequest;
 import com.co.bank.credit.loan_origination_system.loanapplication.infrastructure.in.rest.dto.request.RejectionRequest;
 import com.co.bank.credit.loan_origination_system.loanapplication.infrastructure.in.rest.dto.request.StudyFeePaymentRequest;
@@ -49,6 +48,9 @@ import com.co.bank.credit.loan_origination_system.loanapplication.infrastructure
 import com.co.bank.credit.loan_origination_system.loanapplication.infrastructure.in.rest.dto.response.RiskAssessmentResponse;
 import com.co.bank.credit.loan_origination_system.loanapplication.infrastructure.in.rest.dto.response.StatusChangeResponse;
 import com.co.bank.credit.loan_origination_system.loanapplication.infrastructure.in.rest.mapper.LoanApplicationRestMapper;
+import com.co.bank.credit.loan_origination_system.loanapplication.domain.DecisionAuthority;
+import com.co.bank.credit.loan_origination_system.shared.infrastructure.security.CurrentUser;
+import com.co.bank.credit.loan_origination_system.shared.infrastructure.security.Roles;
 import com.co.bank.credit.loan_origination_system.shared.infrastructure.web.common.ApiPaths;
 import com.co.bank.credit.loan_origination_system.shared.infrastructure.web.common.Response;
 import com.co.bank.credit.loan_origination_system.shared.infrastructure.web.controller.GenericController;
@@ -57,7 +59,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @RestController
@@ -81,6 +85,7 @@ public class LoanApplicationControllerImpl extends GenericController implements 
     private final CancelLoanApplicationUseCase cancelLoanApplicationUseCase;
     private final ExpireOverdueLoanApplicationsUseCase expireOverdueLoanApplicationsUseCase;
     private final FindStatusHistoryUseCase findStatusHistoryUseCase;
+    private final CurrentUser currentUser;
 
     public LoanApplicationControllerImpl(CreateLoanApplicationUseCase createLoanApplicationUseCase,
                                          FindLoanApplicationByIdUseCase findLoanApplicationByIdUseCase,
@@ -98,7 +103,8 @@ public class LoanApplicationControllerImpl extends GenericController implements 
                                          DisburseLoanApplicationUseCase disburseLoanApplicationUseCase,
                                          CancelLoanApplicationUseCase cancelLoanApplicationUseCase,
                                          ExpireOverdueLoanApplicationsUseCase expireOverdueLoanApplicationsUseCase,
-                                         FindStatusHistoryUseCase findStatusHistoryUseCase) {
+                                         FindStatusHistoryUseCase findStatusHistoryUseCase,
+                                         CurrentUser currentUser) {
         this.createLoanApplicationUseCase = createLoanApplicationUseCase;
         this.findLoanApplicationByIdUseCase = findLoanApplicationByIdUseCase;
         this.findPaymentPlanUseCase = findPaymentPlanUseCase;
@@ -116,6 +122,7 @@ public class LoanApplicationControllerImpl extends GenericController implements 
         this.cancelLoanApplicationUseCase = cancelLoanApplicationUseCase;
         this.expireOverdueLoanApplicationsUseCase = expireOverdueLoanApplicationsUseCase;
         this.findStatusHistoryUseCase = findStatusHistoryUseCase;
+        this.currentUser = currentUser;
     }
 
     @Override
@@ -189,21 +196,21 @@ public class LoanApplicationControllerImpl extends GenericController implements 
 
     @Override
     public ResponseEntity<Void> approve(UUID id, ApprovalRequest request) {
-        approveLoanApplicationUseCase.approve(new ApproveLoanApplicationCommand(id, request.decidedBy(),
-                request.justification()));
+        approveLoanApplicationUseCase.approve(new ApproveLoanApplicationCommand(id, currentUser.username(),
+                decisionAuthorities(), request.justification()));
         return noContent();
     }
 
     @Override
     public ResponseEntity<Void> reject(UUID id, RejectionRequest request) {
         rejectLoanApplicationUseCase.reject(
-                new RejectLoanApplicationCommand(id, request.decidedBy(), request.reason()));
+                new RejectLoanApplicationCommand(id, currentUser.username(), decisionAuthorities(), request.reason()));
         return noContent();
     }
 
     @Override
-    public ResponseEntity<Void> disburse(UUID id, DisbursementRequest request) {
-        disburseLoanApplicationUseCase.disburse(new DisburseLoanApplicationCommand(id, request.disbursedBy()));
+    public ResponseEntity<Void> disburse(UUID id) {
+        disburseLoanApplicationUseCase.disburse(new DisburseLoanApplicationCommand(id, currentUser.username()));
         return noContent();
     }
 
@@ -223,5 +230,18 @@ public class LoanApplicationControllerImpl extends GenericController implements 
         return ok(findStatusHistoryUseCase.findHistory(new FindStatusHistoryQuery(id)).stream()
                 .map(c -> new StatusChangeResponse(c.fromStatus(), c.toStatus(), c.occurredOn()))
                 .toList());
+    }
+
+    /** Traduce los roles del token a las atribuciones de negocio que entiende el dominio (RN-07b). */
+    private Set<DecisionAuthority> decisionAuthorities() {
+        Set<String> roles = currentUser.roles();
+        Set<DecisionAuthority> authorities = EnumSet.noneOf(DecisionAuthority.class);
+        if (roles.contains(Roles.ANALYST)) {
+            authorities.add(DecisionAuthority.ANALYST);
+        }
+        if (roles.contains(Roles.COMMITTEE)) {
+            authorities.add(DecisionAuthority.COMMITTEE);
+        }
+        return authorities;
     }
 }

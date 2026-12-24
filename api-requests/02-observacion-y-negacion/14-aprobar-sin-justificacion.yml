@@ -10,9 +10,10 @@ http:
     type: json
     data: |-
       {
-        "decidedBy": "analista-01"
       }
-  auth: inherit
+  auth:
+    type: bearer
+    token: "{{ANALYST_TOKEN}}"
 
 runtime:
   assertions:

@@ -14,7 +14,9 @@ http:
         "rating": 5,
         "comment": "El proceso fue claro y rápido"
       }
-  auth: inherit
+  auth:
+    type: bearer
+    token: "{{CUSTOMER_TOKEN}}"
 
 runtime:
   assertions:

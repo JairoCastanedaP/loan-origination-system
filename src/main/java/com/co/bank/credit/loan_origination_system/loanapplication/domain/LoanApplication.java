@@ -7,6 +7,7 @@ import com.co.bank.credit.loan_origination_system.creditproduct.domain.Requireme
 import com.co.bank.credit.loan_origination_system.creditproduct.domain.Term;
 import com.co.bank.credit.loan_origination_system.customer.domain.CustomerId;
 import com.co.bank.credit.loan_origination_system.shared.domain.exception.BusinessRuleException;
+import com.co.bank.credit.loan_origination_system.shared.domain.exception.InsufficientAuthorityException;
 import com.co.bank.credit.loan_origination_system.shared.domain.kernel.AggregateRoot;
 import com.co.bank.credit.loan_origination_system.loanapplication.domain.amortization.AmortizationCalculator;
 import com.co.bank.credit.loan_origination_system.loanapplication.domain.amortization.PaymentPlan;
@@ -268,15 +269,16 @@ public final class LoanApplication extends AggregateRoot<LoanApplicationId> {
     /**
      * Aprueba la solicitud y genera el plan de pagos (RF-16).
      * RN-09a: si la evaluación recomendó negar, la justificación es obligatoria.
+     * RN-07b: decide el analista si está en estudio y el comité si está en comité.
      */
-    public void approve(String decidedBy, String justification, CreditPolicy policy, Instant now) {
-        ensureCanBeDecided(policy);
+    public void approve(Decider decider, String justification, CreditPolicy policy, Instant now) {
+        ensureCanBeDecided(policy, decider);
         boolean followsRecommendation = riskAssessment.recommendsApproval();
         if (!followsRecommendation && (justification == null || justification.isBlank())) {
             throw new BusinessRuleException("RN-09a",
                     "Approving against the automatic recommendation requires a justification");
         }
-        Decision newDecision = new Decision(true, decidedBy, isInCommittee(), followsRecommendation,
+        Decision newDecision = new Decision(true, decider.id(), isInCommittee(), followsRecommendation,
                 justification, now);
         PaymentPlan plan = AmortizationCalculator.paymentPlan(requestedAmount, interestRate, term,
                 LocalDate.ofInstant(now, ZoneOffset.UTC));
@@ -290,12 +292,12 @@ public final class LoanApplication extends AggregateRoot<LoanApplicationId> {
     }
 
     /**
-     * Niega la solicitud. RN-09: el motivo es obligatorio.
+     * Niega la solicitud. RN-09: el motivo es obligatorio. RN-07b: igual que al aprobar.
      */
-    public void reject(String decidedBy, String reason, CreditPolicy policy, Instant now) {
-        ensureCanBeDecided(policy);
+    public void reject(Decider decider, String reason, CreditPolicy policy, Instant now) {
+        ensureCanBeDecided(policy, decider);
         String validReason = requireNonBlank(reason, "A rejection reason is required (RN-09)");
-        Decision newDecision = new Decision(false, decidedBy, isInCommittee(),
+        Decision newDecision = new Decision(false, decider.id(), isInCommittee(),
                 !riskAssessment.recommendsApproval(), validReason, now);
         changeStatus(LoanApplicationStatus.REJECTED, now);
         this.decision = newDecision;
@@ -326,8 +328,9 @@ public final class LoanApplication extends AggregateRoot<LoanApplicationId> {
 
     // ------------------------------------------------------------------ apoyo
 
-    private void ensureCanBeDecided(CreditPolicy policy) {
+    private void ensureCanBeDecided(CreditPolicy policy, Decider decider) {
         requireNonNull(policy, "Credit policy cannot be null");
+        requireNonNull(decider, "Decision maker cannot be null");
         if (status != LoanApplicationStatus.UNDER_REVIEW && status != LoanApplicationStatus.IN_COMMITTEE) {
             throw new BusinessRuleException("INVALID_TRANSITION",
                     "Only applications UNDER_REVIEW or IN_COMMITTEE can be decided, current: " + status);
@@ -336,6 +339,11 @@ public final class LoanApplication extends AggregateRoot<LoanApplicationId> {
         if (policy.requiresCommittee(requestedAmount) && !isInCommittee()) {
             throw new BusinessRuleException("RN-07",
                     "Amount " + requestedAmount + " requires a committee decision");
+        }
+        DecisionAuthority required = isInCommittee() ? DecisionAuthority.COMMITTEE : DecisionAuthority.ANALYST;
+        if (!decider.has(required)) {
+            throw new InsufficientAuthorityException("RN-07b",
+                    "Deciding an application in status " + status + " requires " + required + " authority");
         }
     }
 

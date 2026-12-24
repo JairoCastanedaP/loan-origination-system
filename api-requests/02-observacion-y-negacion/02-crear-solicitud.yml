@@ -15,7 +15,9 @@ http:
         "requestedAmount": 8000000,
         "termMonths": 36
       }
-  auth: inherit
+  auth:
+    type: bearer
+    token: "{{CUSTOMER_TOKEN}}"
 
 runtime:
   scripts:

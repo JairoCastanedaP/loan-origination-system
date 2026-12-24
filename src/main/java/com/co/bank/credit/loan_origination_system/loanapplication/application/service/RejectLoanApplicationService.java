@@ -4,6 +4,7 @@ import com.co.bank.credit.loan_origination_system.loanapplication.application.po
 import com.co.bank.credit.loan_origination_system.loanapplication.application.port.in.command.RejectLoanApplicationCommand;
 import com.co.bank.credit.loan_origination_system.loanapplication.application.port.out.LoanApplicationCommandPort;
 import com.co.bank.credit.loan_origination_system.loanapplication.domain.CreditPolicy;
+import com.co.bank.credit.loan_origination_system.loanapplication.domain.Decider;
 import com.co.bank.credit.loan_origination_system.loanapplication.domain.LoanApplication;
 import com.co.bank.credit.loan_origination_system.shared.application.port.out.PublishDomainEventsPort;
 
@@ -24,7 +25,7 @@ public class RejectLoanApplicationService extends LoanApplicationActionService i
     public void reject(RejectLoanApplicationCommand command) {
         Objects.requireNonNull(command, "command cannot be null");
         LoanApplication application = load(command.loanApplicationId());
-        application.reject(command.decidedBy(), command.reason(), policy, now());
+        application.reject(new Decider(command.decidedBy(), command.authorities()), command.reason(), policy, now());
         saveAndPublish(application);
     }
 }

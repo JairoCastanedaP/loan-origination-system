@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Decider.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">loan-origination-system</a> &gt; <a href="index.source.html" class="el_package">com.co.bank.credit.loan_origination_system.loanapplication.domain</a> &gt; <span class="el_source">Decider.java</span></div><h1>Decider.java</h1><pre class="source lang-java linenums">package com.co.bank.credit.loan_origination_system.loanapplication.domain;
+
+import java.util.EnumSet;
+import java.util.Set;
+
+import static com.co.bank.credit.loan_origination_system.shared.domain.utils.Validate.requireNonBlank;
+import static com.co.bank.credit.loan_origination_system.shared.domain.utils.Validate.requireNonNull;
+
+/**
+ * Quién decide una solicitud y con qué atribuciones.
+ * &lt;p&gt;
+ * El dominio no sabe de tokens ni de roles técnicos: el adaptador de entrada traduce la identidad autenticada a un
+ * {@code Decider}, y la regla de quién puede decidir qué (RN-07b) vive aquí, en el negocio.
+ *
+ * @param id          identificador de la persona (queda registrado en la decisión)
+ * @param authorities atribuciones que tiene
+ */
+public record Decider(String id, Set&lt;DecisionAuthority&gt; authorities) {
+
+<span class="fc" id="L20">    public Decider {</span>
+<span class="fc" id="L21">        id = requireNonBlank(id, &quot;Decision maker cannot be null or blank&quot;);</span>
+<span class="fc" id="L22">        requireNonNull(authorities, &quot;Decision authorities cannot be null&quot;);</span>
+<span class="fc bfc" id="L23" title="All 2 branches covered.">        authorities = authorities.isEmpty() ? Set.of() : Set.copyOf(EnumSet.copyOf(authorities));</span>
+<span class="fc" id="L24">    }</span>
+
+    public static Decider analyst(String id) {
+<span class="fc" id="L27">        return new Decider(id, Set.of(DecisionAuthority.ANALYST));</span>
+    }
+
+    public static Decider committee(String id) {
+<span class="fc" id="L31">        return new Decider(id, Set.of(DecisionAuthority.COMMITTEE));</span>
+    }
+
+    public boolean has(DecisionAuthority authority) {
+<span class="fc" id="L35">        return authorities.contains(authority);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -4,7 +4,7 @@
 
 **Sistema de originación de créditos con Arquitectura Hexagonal (Puertos y Adaptadores)**
 
-Gestiona la solicitud de crédito desde la radicación hasta el desembolso: requisitos, pago del estudio, evaluación de riesgo, observaciones y subsanación, decisión del analista o del comité, plan de pagos y encuesta de satisfacción.
+Gestiona la solicitud de crédito desde la radicación hasta el desembolso: requisitos, pago del estudio, evaluación de riesgo, observaciones y subsanación, decisión del analista o del comité, plan de pagos y encuesta de satisfacción. La API está protegida con OAuth2 y acepta tokens de dos proveedores de identidad a la vez.
 
 ![Java](https://img.shields.io/badge/Java-25-ED8B00?logo=openjdk&logoColor=white)
 ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2.1-6DB33F?logo=springboot&logoColor=white)
@@ -13,12 +13,14 @@ Gestiona la solicitud de crédito desde la radicación hasta el desembolso: requ
 ![ArchUnit](https://img.shields.io/badge/ArchUnit-1.5.1-blue)
 [![CI/CD](https://github.com/JairoCastanedaP/loan-origination-system/actions/workflows/ci.yml/badge.svg)](https://github.com/JairoCastanedaP/loan-origination-system/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/JairoCastanedaP/loan-origination-system/actions/workflows/codeql.yml/badge.svg)](https://github.com/JairoCastanedaP/loan-origination-system/actions/workflows/codeql.yml)
-![Pruebas](https://img.shields.io/badge/pruebas-478%20pasando-brightgreen)
+![Pruebas](https://img.shields.io/badge/pruebas-518%20pasando-brightgreen)
 ![Cobertura](https://img.shields.io/badge/cobertura%20domain%2Bapplication-94%25-brightgreen)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
 ![MySQL](https://img.shields.io/badge/MySQL-8.4-4479A1?logo=mysql&logoColor=white)
-![Kafka](https://img.shields.io/badge/Kafka-3.9-231F20?logo=apachekafka&logoColor=white)
+![Kafka](https://img.shields.io/badge/Kafka-4.3-231F20?logo=apachekafka&logoColor=white)
 ![RabbitMQ](https://img.shields.io/badge/RabbitMQ-4.4-FF6600?logo=rabbitmq&logoColor=white)
+![Spring Security](https://img.shields.io/badge/Spring%20Security-OAuth2%20%C2%B7%20JWT-6DB33F?logo=springsecurity&logoColor=white)
+![Keycloak](https://img.shields.io/badge/Keycloak-26.8-4D4D4D?logo=keycloak&logoColor=white)
 ![OpenAPI](https://img.shields.io/badge/OpenAPI-Swagger%20UI-85EA2D?logo=swagger&logoColor=black)
 ![OpenTelemetry](https://img.shields.io/badge/OpenTelemetry-OTLP-000000?logo=opentelemetry&logoColor=white)
 ![Grafana](https://img.shields.io/badge/Grafana-Tempo%20%C2%B7%20Loki%20%C2%B7%20Prometheus-F46800?logo=grafana&logoColor=white)
@@ -48,6 +50,7 @@ Proyecto final del curso **Hexagonal Architecture with Java & Spring** (Galaxy T
 | 09 | `architecture/09-integrations-packaging` | Imagen Docker de la app, CI/CD con publicación en GHCR, central de riesgo REST con Resilience4j y release **v1.0.0** | ✅ |
 | 10 | `architecture/10-observability` | Observabilidad con OpenTelemetry: trazas distribuidas (HTTP, SQL, central de riesgo y Kafka), métricas de negocio y RED, logs JSON correlacionados y Grafana con dashboard como código. Release **v1.1.0** | ✅ |
 | 11 | `architecture/11-outbox-rabbitmq` | Patrón **Transactional Outbox** (los eventos no se pierden si el broker cae) y **RabbitMQ** como broker intercambiable con Kafka. Release **v1.2.0** | ✅ |
+| 12 | `architecture/12-security` | **Seguridad OAuth2**: la API valida JWT de **Keycloak** y de **Spring Authorization Server** a la vez, con roles por endpoint y la regla de atribución del comité en el dominio. Release **v1.3.0** | ✅ |
 
 El detalle de cada fase está en el [roadmap](docs/02-roadmap.md). La carga y exportación en CSV (RF-23 y RF-24, prioridad *Could*) quedan para una versión posterior.
 
@@ -109,8 +112,9 @@ Los umbrales de RN-05 a RN-08 están reunidos en `CreditPolicy` para que sean co
 
 ```mermaid
 flowchart LR
+    IDP["Keycloak · Spring Authorization Server<br/>tokens JWT"]
     subgraph IN["Adaptadores de entrada"]
-        REST["REST + Swagger"]
+        REST["REST + Swagger<br/>resource server OAuth2"]
         JOB["Job de vencimiento"]
         KIN["Consumidor Kafka o RabbitMQ<br/>notificaciones"]
         RELAY["Relay del outbox"]
@@ -130,6 +134,7 @@ flowchart LR
         OUTBOX[("Outbox<br/>misma base")]
         MQ["Kafka o RabbitMQ"]
     end
+    IDP -. "firma (JWKS)" .-> REST
     REST --> PIN
     JOB --> PIN
     RELAY --> PIN
@@ -212,8 +217,9 @@ Cada módulo se divide en `domain`, `application` e `infrastructure`. Las prueba
 | Lenguaje | Java 25 |
 | Framework | Spring Boot 4.2.1 |
 | Build | Maven 3.10.3 (wrapper incluido) |
-| API | Spring Web MVC, Jakarta Validation, springdoc-openapi 3.2.1 (Swagger UI) |
-| Pruebas | JUnit 6, AssertJ, Mockito, MockMvc, Testcontainers, ArchUnit 1.5.1, JaCoCo 0.8.15 |
+| API | Spring Web MVC, Jakarta Validation, springdoc-openapi 3.3.0 (Swagger UI) |
+| Seguridad | Spring Security 7 (OAuth2 resource server, JWT), Keycloak 26.8 y Spring Authorization Server |
+| Pruebas | JUnit 6, AssertJ, Mockito, MockMvc, Spring Security Test, WireMock, Testcontainers, ArchUnit 1.5.1, JaCoCo 0.8.16 |
 | Observabilidad | OpenTelemetry (OTLP), Micrometer (métricas y tracing), datasource-micrometer (SQL), Spring Boot Actuator y logs estructurados ECS; Grafana, Prometheus, Tempo y Loki (`grafana/otel-lgtm`) |
 | CI/CD y seguridad | GitHub Actions, GitHub Container Registry, Trivy, CodeQL, Dependabot, Bruno CLI |
 | Persistencia | Spring Data JPA, Hibernate, PostgreSQL 16 o MySQL 8.4 (por perfil) |
@@ -224,13 +230,13 @@ Cada módulo se divide en `domain`, `application` e `infrastructure`. Las prueba
 
 Requisitos: JDK 25 y Docker.
 
-**1. Configurar las credenciales.** Copia la plantilla y cambia la clave. El archivo `.env` no se versiona.
+**1. Configurar las credenciales.** Copia la plantilla y cambia las claves (`DB_PASSWORD`, `IDP_CLIENT_SECRET` y `KEYCLOAK_ADMIN_PASSWORD`). El archivo `.env` no se versiona.
 
 ```bash
 cp .env.example .env
 ```
 
-**2. Levantar PostgreSQL, Kafka, Kafka UI y la central de riesgo simulada** (puertos 5434, 9092, 7086 y 8089):
+**2. Levantar PostgreSQL, Kafka, Kafka UI, la central de riesgo simulada y los dos proveedores de identidad** (puertos 5434, 9092, 7086, 8089, 8180 para Keycloak y 9000 para Spring Authorization Server). La primera vez se construye la imagen de `auth-server`:
 
 ```bash
 docker compose up -d
@@ -242,7 +248,7 @@ docker compose up -d
 ./mvnw spring-boot:run
 ```
 
-La documentación interactiva queda en [`http://localhost:8085/swagger-ui.html`](http://localhost:8085/swagger-ui.html). Al arrancar se crean dos productos de ejemplo:
+La documentación interactiva queda en [`http://localhost:8085/swagger-ui.html`](http://localhost:8085/swagger-ui.html). Todas las rutas de negocio piden un token: se obtiene como se explica en [Seguridad](#-seguridad-oauth2-con-dos-proveedores-de-identidad) y se pega en el botón **Authorize**. Al arrancar se crean dos productos de ejemplo:
 
 | Producto | Id |
 |---|---|
@@ -289,14 +295,28 @@ Con la API en modo `rest`:
 
 </details>
 
-**Colección de peticiones.** La carpeta [`api-requests/`](api-requests) tiene el flujo listo para ejecutar con [Bruno](https://www.usebruno.com), un cliente de APIs de código abierto. En Bruno: *Open Collection* → elegir la carpeta `api-requests`. Las peticiones de cada carpeta se ejecutan en orden y guardan solas los ids que necesitan las siguientes. Cada petición tiene aserciones (código HTTP esperado y, en las clave, la recomendación o la regla de negocio), así que la colección también sirve como prueba de punta a punta: el pipeline la ejecuta con la CLI de Bruno (`npx @usebruno/cli run -r` dentro de `api-requests`).
+**Colección de peticiones.** La carpeta [`api-requests/`](api-requests) tiene el flujo listo para ejecutar con [Bruno](https://www.usebruno.com), un cliente de APIs de código abierto. En Bruno: *Open Collection* → elegir la carpeta `api-requests`. Las peticiones de cada carpeta se ejecutan en orden y guardan solas los ids y los tokens que necesitan las siguientes. Cada petición tiene aserciones (código HTTP esperado y, en las clave, la recomendación o la regla de negocio), así que la colección también sirve como prueba de punta a punta: el pipeline la ejecuta con la CLI de Bruno.
+
+El secreto de los clientes de demostración se lee de la variable de entorno `IDP_CLIENT_SECRET` (o de un archivo `api-requests/.env`, que no se versiona). Con tokens de Keycloak:
+
+```bash
+cd api-requests && IDP_CLIENT_SECRET=tu-secreto npx @usebruno/cli run -r
+```
+
+Con tokens de Spring Authorization Server, la misma colección contra la misma API:
+
+```bash
+cd api-requests && IDP_CLIENT_SECRET=tu-secreto npx @usebruno/cli run -r --env-var TOKEN_URL=http://localhost:9000/oauth2/token
+```
 
 | Carpeta | Qué muestra |
 |---|---|
+| `00-autenticacion` | Un token por rol (cliente, analista, comité y administrador) con `client_credentials` |
 | `01-flujo-aprobado` | De registrar el cliente hasta el desembolso, el seguimiento y la encuesta |
 | `02-observacion-y-negacion` | Requisitos faltantes (RN-02), score bajo, observación y subsanación, RN-09a y negación |
 | `03-consultas` | Productos, cliente por documento, estadísticas y vencimiento manual |
 | `04-errores` | Respuestas 400, 404, 409 y 422 |
+| `05-seguridad` | Sin token (401), rol insuficiente (403) y token alterado (401) |
 
 **Pruebas** (no necesitan base de datos):
 
@@ -304,12 +324,12 @@ Con la API en modo `rest`:
 ./mvnw clean verify
 ```
 
-Ejecuta las 478 pruebas y verifica que la cobertura de domain y application sea de al menos 70 % (hoy 94 %). El contract test con PostgreSQL y MySQL usa Testcontainers, así que Docker debe estar encendido. Reportes: [`docs/reports/test-report.md`](docs/reports/test-report.md) y [`docs/reports/coverage/index.html`](docs/reports/coverage/index.html).
+Ejecuta las 518 pruebas (más las 4 de `auth-server`: `./mvnw -f auth-server/pom.xml verify`) y verifica que la cobertura de domain y application sea de al menos 70 % (hoy 94 %). El contract test con PostgreSQL y MySQL usa Testcontainers, así que Docker debe estar encendido. Reportes: [`docs/reports/test-report.md`](docs/reports/test-report.md) y [`docs/reports/coverage/index.html`](docs/reports/coverage/index.html).
 
 <details>
 <summary><b>Otras opciones</b></summary>
 
-- Sin Docker, con los datos en memoria y sin Kafka: `./mvnw spring-boot:run -Dspring-boot.run.profiles=memory`
+- Con los datos en memoria y sin Kafka: `docker compose up -d auth-server` (para tener un proveedor de identidad) y `./mvnw spring-boot:run -Dspring-boot.run.profiles=memory`
 - Con PostgreSQL pero sin broker de mensajería: `MESSAGING_BROKER=none ./mvnw spring-boot:run`
 - Con RabbitMQ en lugar de Kafka: `docker compose --profile rabbitmq up -d` y `MESSAGING_BROKER=rabbitmq ./mvnw spring-boot:run` (consola en [localhost:15672](http://localhost:15672))
 - Con MySQL en lugar de PostgreSQL (puerto 3307): `docker compose --profile mysql up -d` y luego `./mvnw spring-boot:run -Dspring-boot.run.profiles=mysql`
@@ -350,7 +370,7 @@ Ejecuta las 478 pruebas y verifica que la cobertura de domain y application sea 
 | GET | `/api/v1/loan-applications/{id}/notifications` | Notificaciones enviadas al cliente (RF-20) |
 | GET | `/api/v1/statistics` | Consultar estadísticas (RF-22) |
 
-Errores: 400 datos inválidos, 404 no encontrado, 405 método no permitido, 409 duplicado, 422 regla de negocio incumplida (con el código de la regla en `code`) y 503 servicio externo no disponible (`RISK_BUREAU_UNAVAILABLE`). Cada error trae el `traceId` de la petición, y todas las respuestas lo devuelven en el header `X-Trace-Id`.
+Errores: 400 datos inválidos, 401 sin token o token inválido, 403 rol sin permiso o atribución insuficiente (`code: RN-07b`), 404 no encontrado, 405 método no permitido, 409 duplicado, 422 regla de negocio incumplida (con el código de la regla en `code`) y 503 servicio externo no disponible (`RISK_BUREAU_UNAVAILABLE`). Cada error trae el `traceId` de la petición, y todas las respuestas lo devuelven en el header `X-Trace-Id`.
 
 Monitoreo (Actuator): `GET /actuator/health` (app, base de datos, RabbitMQ cuando es el broker y el circuit breaker de la central), `/livez` y `/readyz` (probes de Kubernetes), `/actuator/info`, `/actuator/metrics`, `/actuator/circuitbreakers` y `/actuator/retries`.
 
@@ -466,18 +486,93 @@ Grafana queda en [localhost:3000](http://localhost:3000), sin login, con el dash
 
 En las pruebas, el CI y `./mvnw` sin colector la exportación está apagada (`OTLP_EXPORT_ENABLED=false` por defecto): la app no intenta conectarse a nada. El muestreo es del 100 % para la demo; en producción con mucho tráfico se baja con `TRACING_SAMPLING_PROBABILITY`.
 
+## 🔐 Seguridad: OAuth2 con dos proveedores de identidad
+
+La API es un **resource server** OAuth2: no guarda usuarios ni contraseñas. Confía en tokens **JWT** firmados por un proveedor de identidad conocido y decide con sus roles qué puede hacer cada quien. Acepta tokens de **dos proveedores a la vez**:
+
+| Proveedor | Qué es | Dónde pone los roles | Configuración |
+|---|---|---|---|
+| **Keycloak 26.8** | Servidor de identidad empresarial (Red Hat) | `realm_access.roles` | Realm como código: [`identity/keycloak`](identity/keycloak) |
+| **Spring Authorization Server** | Servidor OAuth2 propio, construido con Spring | `roles` | Módulo [`auth-server/`](auth-server) |
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as Cliente (Bruno, Swagger, otra app)
+    participant IDP as Keycloak o Spring Authorization Server
+    participant API as API (resource server)
+    participant D as Dominio
+    C->>IDP: POST /token (client_credentials)
+    IDP-->>C: JWT firmado (iss, aud, exp, roles)
+    C->>API: Authorization: Bearer JWT
+    Note over API: 1. Lee iss y elige el proveedor<br/>2. Verifica la firma con su JWKS (en caché)<br/>3. Verifica exp, iss exacto y aud = loan-origination-api<br/>4. Traduce sus roles a ROLE_*
+    API->>API: Matriz de permisos por ruta (401 / 403)
+    API->>D: Caso de uso con el actor del token
+    Note over D: RN-07b: solo el comité decide<br/>lo que está en comité
+```
+
+**Cómo está hecho (hexagonal):**
+- La seguridad vive en el adaptador de entrada REST ([`shared/infrastructure/security`](src/main/java/com/co/bank/credit/loan_origination_system/shared/infrastructure/security)). El dominio y los casos de uso no saben qué es un token.
+- `MultiIssuerAuthenticationConfig` arma un validador por emisor. Un token de un emisor que no está en la lista, firmado con otra clave, vencido o emitido para otra API se rechaza con **401**.
+- `ProviderJwtAuthenticationConverter` es el "traductor" de cada proveedor: cada uno guarda los roles en un lugar distinto del token y aquí se normalizan. Agregar un tercer proveedor (Auth0, Okta, Entra ID, incluso uno en la nube) es agregar cuatro propiedades `app.security.providers.<nombre>.*`, sin tocar código.
+- **Quién hizo qué sale del token, no del cuerpo de la petición.** `decidedBy` y `disbursedBy` ya no se envían: se toman del usuario autenticado, así nadie puede aprobar "a nombre de" otro.
+- **La autorización de negocio está en el dominio.** El rol `analyst` alcanza para llamar a `/approval`, pero aprobar una solicitud que está en comité exige atribución de comité (**RN-07b**). Esa regla la aplica `LoanApplication` con un `Decider`, no la configuración de Spring, y responde **403** con `code: RN-07b`.
+- Toda ruta nueva nace cerrada (`denyAll`) hasta que se agregue a la matriz.
+
+<details>
+<summary><b>📋 Matriz de permisos</b></summary>
+
+| Rol | Puede |
+|---|---|
+| `customer` | Registrarse, crear la solicitud, cargar requisitos, radicar, pagar el estudio, subsanar, cancelar y responder la encuesta |
+| `analyst` | Evaluar el riesgo, observar, reanudar el estudio, escalar al comité, aprobar o negar dentro de su atribución y desembolsar |
+| `committee` | Aprobar o negar las solicitudes que están en comité |
+| `admin` | Crear productos, ver estadísticas, vencer solicitudes y los endpoints de Actuator |
+| Todos | Consultar clientes, productos, solicitudes, plan de pagos, seguimiento y notificaciones |
+| Sin token | `/livez`, `/readyz`, `/actuator/health`, `/actuator/info` y Swagger |
+
+`SecurityApiTest` recorre esta matriz completa: cada ruta con cada rol.
+
+</details>
+
+**Pedir un token a mano.** Cada proveedor tiene cuatro clientes de demostración (`demo-customer`, `demo-analyst`, `demo-committee`, `demo-admin`). El secreto de cada uno es el `IDP_CLIENT_SECRET` del `.env` más un guion y el nombre del cliente:
+
+```bash
+curl -s -d grant_type=client_credentials -d client_id=demo-analyst -d client_secret="$IDP_CLIENT_SECRET-demo-analyst" http://localhost:8180/realms/loan-origination/protocol/openid-connect/token
+```
+
+```bash
+curl -s -d grant_type=client_credentials -d client_id=demo-analyst -d client_secret="$IDP_CLIENT_SECRET-demo-analyst" http://localhost:9000/oauth2/token
+```
+
+El `access_token` de la respuesta se pega en **Authorize** de Swagger o se envía como `Authorization: Bearer ...`. La consola de Keycloak está en [localhost:8180](http://localhost:8180) (usuario `admin`, contraseña `KEYCLOAK_ADMIN_PASSWORD`).
+
+<details>
+<summary><b>🔍 Demo: dos proveedores, la misma API</b></summary>
+
+1. Con la API corriendo, ejecutar la colección con tokens de Keycloak y después con tokens de Spring Authorization Server (comandos en *Colección de peticiones*). Las dos pasan completas sin reiniciar nada.
+2. Consultar una solicitud decidida: `decision.decidedBy` es `service-account-demo-analyst` si el token vino de Keycloak y `demo-analyst` si vino de Spring Authorization Server.
+3. Pedir estadísticas con el token del cliente: **403**. Sin token: **401** con `WWW-Authenticate: Bearer`. Con el token de administrador alterado en un carácter: **401**, porque la firma ya no coincide.
+4. Escalar una solicitud de más de 50 millones al comité e intentar aprobarla con el token del analista: **403 RN-07b**. Con el token del comité: aprobada.
+
+Medido en local: la colección completa (48 peticiones, 62 aserciones) pasó con cada proveedor contra la misma instancia de la API, y también en las combinaciones del CI (PostgreSQL + Kafka + Keycloak, MySQL + RabbitMQ + Spring Authorization Server, memoria + Spring Authorization Server).
+
+</details>
+
+Para desarrollo los clientes usan `client_credentials` y secretos que llegan por variables de entorno. En producción, las personas entrarían con *authorization code + PKCE* desde el frontend y los secretos irían en un gestor de secretos; la API no cambia, porque solo valida tokens.
+
 ## 🚀 CI/CD
 
 Cada push o pull request ejecuta el pipeline de [`.github/workflows/ci.yml`](.github/workflows/ci.yml). La imagen se construye **una sola vez**; lo que se publica es exactamente lo que pasó el escaneo y las pruebas de punta a punta.
 
 ```mermaid
 flowchart LR
-    A[Push o PR] --> B[Build y pruebas<br/>478 pruebas · JaCoCo ≥ 70 %]
+    A[Push o PR] --> B[Build y pruebas<br/>518 pruebas · JaCoCo ≥ 70 %]
     B --> C[Imagen Docker<br/>construida una vez]
     C --> D[Trivy<br/>HIGH/CRITICAL corregibles = falla]
-    D --> E1[E2E postgres]
-    D --> E2[E2E mysql]
-    D --> E3[E2E memory]
+    D --> E1[E2E postgres<br/>Kafka · Keycloak]
+    D --> E2[E2E mysql<br/>RabbitMQ · Spring AS]
+    D --> E3[E2E memory<br/>Spring AS]
     E1 & E2 & E3 --> F{main o tag v*}
     F -->|sí| G[Publicar en GHCR]
     G -->|tag v*| H[GitHub Release<br/>jar + notas]
@@ -485,9 +580,9 @@ flowchart LR
 
 | Etapa | Qué hace | Cuándo |
 |---|---|---|
-| Build y pruebas | `./mvnw clean verify`: unitarias, ArchUnit, contract tests con Testcontainers (PostgreSQL y MySQL) y cobertura | Siempre |
+| Build y pruebas | `./mvnw clean verify`: unitarias, ArchUnit, seguridad, contract tests con Testcontainers (PostgreSQL y MySQL) y cobertura; además, las pruebas de `auth-server` | Siempre |
 | Imagen y escaneo | Construye el `Dockerfile` con caché y la escanea con **Trivy**; los hallazgos van a la pestaña *Security* | Siempre |
-| E2E | Levanta la imagen con `docker compose` en los perfiles `postgres` (Kafka), `mysql` (RabbitMQ) y `memory` (sin broker), en paralelo, y ejecuta la colección de Bruno: 41 peticiones, 48 aserciones | Siempre |
+| E2E | Levanta la imagen con `docker compose` en tres combinaciones en paralelo: `postgres` con Kafka y tokens de Keycloak, `mysql` con RabbitMQ y tokens de Spring Authorization Server, y `memory` sin broker. En cada una ejecuta la colección de Bruno: 48 peticiones, 62 aserciones | Siempre |
 | Publicación | Sube la imagen a `ghcr.io/jairocastanedap/loan-origination-system` (`latest` y `sha-…`; en un tag, también `1.2.3` y `1.2`) | Push a `main` y tags `v*` |
 | Release | Crea el GitHub Release con el jar y las notas generadas desde los commits | Tags `v*` |
 
@@ -515,23 +610,24 @@ docker pull ghcr.io/jairocastanedap/loan-origination-system:latest
 | **Domain** (4) | 4 agregados relacionados (`LoanApplication`, `CreditProduct`, `Customer`, `Survey`) con VOs, invariantes en las fábricas `create`/`reconstitute`, 11 estados con `transitionTo` y 8 eventos de dominio. Sin setters ni anotaciones de framework |
 | **Ports** (2) | Un `XxxUseCase` (`@FunctionalInterface`) por caso de uso con su `Command`/`Query`; puertos de salida segregados (`XxxCommandPort`, `XxxQueryPort`, `RiskBureauPort`, `StatusHistoryPort`…); excepciones propias de dominio y de aplicación |
 | **Services** (3) | `CreateLoanApplicationService` orquesta cliente, producto y solicitud. Las transacciones las agrega `TransactionalUseCaseDecorator` desde `shared/infrastructure`: un decorador aplicado a todos los casos de uso, sin `@Transactional` en application |
-| **Driving** (2) | REST v1 con DTOs, `@RestControllerAdvice` y OpenAPI; consumidores de Kafka y de RabbitMQ que invocan el mismo `RegisterNotificationUseCase`, **idempotentes** por `eventId` y con reintentos y *dead letter* (tópico `.DLT` o cola `.dlq`); además, el job programado de vencimiento |
+| **Driving** (2) | REST v1 con DTOs, `@RestControllerAdvice`, OpenAPI y **seguridad OAuth2** (resource server que valida JWT de Keycloak y de Spring Authorization Server, con roles por ruta); consumidores de Kafka y de RabbitMQ que invocan el mismo `RegisterNotificationUseCase`, **idempotentes** por `eventId` y con reintentos y *dead letter* (tópico `.DLT` o cola `.dlq`); además, el job programado de vencimiento |
 | **Driven** (2) | JPA con entidades y mappers propios, que funciona sobre PostgreSQL o MySQL; los eventos salen por `PublishDomainEventsPort`, se guardan en el **outbox** (`OutboxPort`) y se publican en Kafka o RabbitMQ (`MessageBrokerPort`); la central de riesgo es un cliente REST (`RestClient`) con Resilience4j |
-| **Plug & Play** (2) | Perfiles `postgres` ↔ `mysql` ↔ `memory` (todos los puertos de persistencia), `MESSAGING_BROKER=kafka/rabbitmq/none` y `RISK_BUREAU_MODE=simulated/rest`, sin recompilar (ver abajo) |
-| **Testing** (3) | Dominio sin Spring, servicios con fakes, API con MockMvc, **contract tests** de puertos con **Testcontainers**: clientes y outbox (memoria, PostgreSQL y MySQL), broker (Kafka y RabbitMQ reales) y central de riesgo (simulada y REST), **ArchUnit** y **JaCoCo 94 %** |
-| **Otros** (2) | CQRS (puertos de comando y de consulta separados), patrón **Transactional Outbox** con RabbitMQ como broker alternativo, patrón Decorator para transacciones y observación, **observabilidad con OpenTelemetry** (trazas distribuidas, métricas de negocio y RED, logs JSON correlacionados por `traceId`, Grafana con dashboard como código), resiliencia con reintentos y DLT, y **CI/CD con GitHub Actions**: pruebas, imagen escaneada con Trivy, E2E con Bruno en los tres perfiles (con Kafka, con RabbitMQ y sin broker), publicación en GHCR y releases por tag, más CodeQL y Dependabot |
+| **Plug & Play** (2) | Perfiles `postgres` ↔ `mysql` ↔ `memory` (todos los puertos de persistencia), `MESSAGING_BROKER=kafka/rabbitmq/none`, `RISK_BUREAU_MODE=simulated/rest` y los proveedores de identidad (Keycloak o Spring Authorization Server, o cualquiera configurado por propiedades), sin recompilar (ver abajo) |
+| **Testing** (3) | Dominio sin Spring, servicios con fakes, API con MockMvc, **contract tests** de puertos con **Testcontainers**: clientes y outbox (memoria, PostgreSQL y MySQL), broker (Kafka y RabbitMQ reales) y central de riesgo (simulada y REST); **seguridad** con tokens firmados por dos proveedores de prueba (firma, emisor, audiencia, expiración y la matriz de permisos completa); **ArchUnit** y **JaCoCo 94 %** |
+| **Otros** (2) | **Seguridad OAuth2/JWT** con dos proveedores de identidad y la atribución del comité como regla de dominio, CQRS (puertos de comando y de consulta separados), patrón **Transactional Outbox** con RabbitMQ como broker alternativo, patrón Decorator para transacciones y observación, **observabilidad con OpenTelemetry** (trazas distribuidas, métricas de negocio y RED, logs JSON correlacionados por `traceId`, Grafana con dashboard como código), resiliencia con reintentos y DLT, y **CI/CD con GitHub Actions**: pruebas, imagen escaneada con Trivy, E2E con Bruno en tres combinaciones de base, broker y proveedor de identidad, publicación en GHCR y releases por tag, más CodeQL y Dependabot |
 
 <details>
 <summary><b>🔌 Demostración de Plug &amp; Play</b></summary>
 
 1. Arrancar con PostgreSQL y Kafka (`./mvnw spring-boot:run`), registrar datos con la colección de Bruno y ver el evento en [Kafka UI](http://localhost:7086) y las notificaciones en `GET /loan-applications/{id}/notifications`.
 2. Detener y arrancar con la otra implementación, sin recompilar:
-   - MySQL en lugar de PostgreSQL (`docker compose --profile mysql up -d`): `java -jar target/loan-origination-system-1.2.0.jar --spring.profiles.active=mysql`
-   - Persistencia en memoria y sin Kafka: `java -jar target/loan-origination-system-1.2.0.jar --spring.profiles.active=memory`
-   - PostgreSQL sin broker: `MESSAGING_BROKER=none java -jar target/loan-origination-system-1.2.0.jar`
-   - RabbitMQ en lugar de Kafka (`docker compose --profile rabbitmq up -d`): `MESSAGING_BROKER=rabbitmq java -jar target/loan-origination-system-1.2.0.jar`
+   - MySQL en lugar de PostgreSQL (`docker compose --profile mysql up -d`): `java -jar target/loan-origination-system-1.3.0.jar --spring.profiles.active=mysql`
+   - Persistencia en memoria y sin Kafka: `java -jar target/loan-origination-system-1.3.0.jar --spring.profiles.active=memory`
+   - PostgreSQL sin broker: `MESSAGING_BROKER=none java -jar target/loan-origination-system-1.3.0.jar`
+   - RabbitMQ en lugar de Kafka (`docker compose --profile rabbitmq up -d`): `MESSAGING_BROKER=rabbitmq java -jar target/loan-origination-system-1.3.0.jar`
    - Con la API en contenedor, la misma imagen y otro perfil: `APP_PROFILE=memory docker compose --profile app up -d app`
-   - Central de riesgo REST en lugar de la simulada: `RISK_BUREAU_MODE=rest java -jar target/loan-origination-system-1.2.0.jar`
+   - Central de riesgo REST en lugar de la simulada: `RISK_BUREAU_MODE=rest java -jar target/loan-origination-system-1.3.0.jar`
+   - Tokens de otro proveedor de identidad: la colección de Bruno con `--env-var TOKEN_URL=http://localhost:9000/oauth2/token`, contra la misma API sin reiniciarla
 3. Repetir el flujo: los casos de uso son los mismos, solo cambian los adaptadores.
 4. Ejecutar los contract tests: el de clientes pasa contra la implementación en memoria y contra el mismo adaptador JPA en PostgreSQL y en MySQL; el de la central de riesgo, contra el adaptador simulado y contra el REST con WireMock: `./mvnw test -Dtest='*ContractTest'`
 

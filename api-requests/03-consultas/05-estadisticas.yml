@@ -6,7 +6,9 @@ info:
 http:
   method: GET
   url: "{{BASE_URL}}/statistics"
-  auth: inherit
+  auth:
+    type: bearer
+    token: "{{ADMIN_TOKEN}}"
 
 runtime:
   assertions:

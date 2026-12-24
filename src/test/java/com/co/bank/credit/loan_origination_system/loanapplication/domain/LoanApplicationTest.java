@@ -2,6 +2,7 @@ package com.co.bank.credit.loan_origination_system.loanapplication.domain;
 
 import com.co.bank.credit.loan_origination_system.creditproduct.domain.RequirementType;
 import com.co.bank.credit.loan_origination_system.shared.domain.exception.BusinessRuleException;
+import com.co.bank.credit.loan_origination_system.shared.domain.exception.InsufficientAuthorityException;
 import com.co.bank.credit.loan_origination_system.shared.domain.kernel.DomainEvent;
 import com.co.bank.credit.loan_origination_system.loanapplication.domain.event.LoanApplicationApproved;
 import com.co.bank.credit.loan_origination_system.loanapplication.domain.event.LoanApplicationDisbursed;
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Set;
 
 import static com.co.bank.credit.loan_origination_system.loanapplication.domain.LoanApplicationFixtures.*;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -25,7 +27,7 @@ class LoanApplicationTest {
         LoanApplication application = underReview("10000000", 12);
 
         RiskAssessment assessment = application.assessRisk(CreditScore.of(720), HIGH_INCOME, POLICY, NOW);
-        application.approve("analyst-01", null, POLICY, NOW);
+        application.approve(Decider.analyst("analyst-01"), null, POLICY, NOW);
         application.disburse("ops-01", NOW);
 
         assertThat(assessment.recommendation()).isEqualTo(Recommendation.APPROVE);
@@ -93,10 +95,10 @@ class LoanApplicationTest {
         LoanApplication application = underReview("10000000", 12);
         application.assessRisk(CreditScore.of(450), HIGH_INCOME, POLICY, NOW);
 
-        assertThatThrownBy(() -> application.approve("analyst-01", " ", POLICY, NOW))
+        assertThatThrownBy(() -> application.approve(Decider.analyst("analyst-01"), " ", POLICY, NOW))
                 .isInstanceOf(BusinessRuleException.class).extracting("ruleCode").isEqualTo("RN-09a");
 
-        application.approve("analyst-01", "Cliente con historial interno excelente", POLICY, NOW);
+        application.approve(Decider.analyst("analyst-01"), "Cliente con historial interno excelente", POLICY, NOW);
         assertThat(application.getDecision()).get()
                 .satisfies(d -> assertThat(d.followsRecommendation()).isFalse());
     }
@@ -106,9 +108,9 @@ class LoanApplicationTest {
         LoanApplication application = underReview("10000000", 12);
         application.assessRisk(CreditScore.of(450), HIGH_INCOME, POLICY, NOW);
 
-        assertThatThrownBy(() -> application.reject("analyst-01", "", POLICY, NOW))
+        assertThatThrownBy(() -> application.reject(Decider.analyst("analyst-01"), "", POLICY, NOW))
                 .hasMessageContaining("RN-09");
-        application.reject("analyst-01", "Score insuficiente", POLICY, NOW);
+        application.reject(Decider.analyst("analyst-01"), "Score insuficiente", POLICY, NOW);
         assertThat(application.getStatus()).isEqualTo(LoanApplicationStatus.REJECTED);
     }
 
@@ -116,7 +118,7 @@ class LoanApplicationTest {
     void cannotDecideWithoutRiskAssessment() {
         LoanApplication application = underReview("10000000", 12);
 
-        assertThatThrownBy(() -> application.approve("analyst-01", null, POLICY, NOW))
+        assertThatThrownBy(() -> application.approve(Decider.analyst("analyst-01"), null, POLICY, NOW))
                 .isInstanceOf(BusinessRuleException.class).extracting("ruleCode").isEqualTo("RISK_NOT_ASSESSED");
     }
 
@@ -125,13 +127,45 @@ class LoanApplicationTest {
         LoanApplication application = underReview("60000000", 60);
         application.assessRisk(CreditScore.of(800), Money.of("20000000"), POLICY, NOW);
 
-        assertThatThrownBy(() -> application.approve("analyst-01", null, POLICY, NOW))
+        assertThatThrownBy(() -> application.approve(Decider.analyst("analyst-01"), null, POLICY, NOW))
                 .isInstanceOf(BusinessRuleException.class).extracting("ruleCode").isEqualTo("RN-07");
 
         application.escalateToCommittee(POLICY, NOW);
-        application.approve("committee", null, POLICY, NOW);
+        application.approve(Decider.committee("committee"), null, POLICY, NOW);
 
         assertThat(application.getDecision()).get().satisfies(d -> assertThat(d.byCommittee()).isTrue());
+    }
+
+    @Test
+    void rn07bOnlyTheCommitteeDecidesApplicationsInCommittee() {
+        LoanApplication application = underReview("60000000", 60);
+        application.assessRisk(CreditScore.of(800), Money.of("20000000"), POLICY, NOW);
+        application.escalateToCommittee(POLICY, NOW);
+
+        assertThatThrownBy(() -> application.approve(Decider.analyst("analyst-01"), null, POLICY, NOW))
+                .isInstanceOf(InsufficientAuthorityException.class).extracting("ruleCode").isEqualTo("RN-07b");
+        assertThatThrownBy(() -> application.reject(Decider.analyst("analyst-01"), "Sin capacidad", POLICY, NOW))
+                .isInstanceOf(InsufficientAuthorityException.class);
+        assertThat(application.getStatus()).isEqualTo(LoanApplicationStatus.IN_COMMITTEE);
+    }
+
+    @Test
+    void rn07bTheCommitteeDoesNotDecideApplicationsWithinTheAnalystAuthority() {
+        LoanApplication application = underReview("10000000", 12);
+        application.assessRisk(CreditScore.of(800), HIGH_INCOME, POLICY, NOW);
+
+        assertThatThrownBy(() -> application.approve(Decider.committee("committee"), null, POLICY, NOW))
+                .isInstanceOf(InsufficientAuthorityException.class).extracting("ruleCode").isEqualTo("RN-07b");
+
+        application.approve(new Decider("ana", Set.of(DecisionAuthority.ANALYST, DecisionAuthority.COMMITTEE)),
+                null, POLICY, NOW);
+        assertThat(application.getDecision()).get().satisfies(d -> assertThat(d.decidedBy()).isEqualTo("ana"));
+    }
+
+    @Test
+    void aDeciderNeedsAnIdAndKeepsACopyOfItsAuthorities() {
+        assertThatThrownBy(() -> new Decider(" ", Set.of())).isInstanceOf(RuntimeException.class);
+        assertThat(new Decider("x", Set.of()).has(DecisionAuthority.ANALYST)).isFalse();
     }
 
     @Test

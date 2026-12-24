@@ -12,7 +12,9 @@ http:
       {
         "description": "El certificado laboral tiene más de 30 días"
       }
-  auth: inherit
+  auth:
+    type: bearer
+    token: "{{ANALYST_TOKEN}}"
 
 runtime:
   assertions:

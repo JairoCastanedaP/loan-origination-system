@@ -41,7 +41,7 @@ Las reglas del negocio deben quedar aisladas de la tecnología. El núcleo (domi
 
 - Gestión de cartera: recaudo de cuotas, mora, refinanciación y castigo.
 - Garantías, seguros y codeudores.
-- Autenticación de usuarios. Los roles describen responsabilidades, no un login.
+- Gestión de usuarios y login propio: la identidad la ponen proveedores externos (Keycloak o Spring Authorization Server) y la API solo valida sus tokens (ver decisiones).
 - Integración real con centrales de riesgo o con el core bancario.
 - Frontend.
 
@@ -200,6 +200,7 @@ Cualquier transición no dibujada debe ser rechazada por el dominio.
 | RN-05 | Capacidad de pago: la cuota no puede superar el 40% del ingreso mensual del cliente |
 | RN-06 | La recomendación automática es `APPROVE` solo si el score es mayor o igual a 500 **y** se cumple RN-05; en otro caso es `REJECT`, con cada motivo incumplido ("score insuficiente", "capacidad de pago insuficiente") |
 | RN-07 | Montos superiores a 50.000.000 COP requieren decisión del comité |
+| RN-07b | El analista decide las solicitudes en estudio y el comité las que están en comité; nadie decide fuera de su atribución |
 | RN-08 | El plazo para subsanar es de 5 días calendario desde la observación |
 | RN-09 | Negar una solicitud exige un motivo |
 | RN-09a | La decisión final siempre la toma el analista o el comité; si es distinta de la recomendación automática, la justificación es obligatoria |
@@ -339,7 +340,7 @@ Las pruebas replican la misma estructura en `src/test/java`.
 - Moneda única: pesos colombianos (COP).
 - La central de riesgo es un servicio simulado que devuelve un score según el número de documento.
 - El pago de la tarifa de estudio se registra como confirmado; no se integra una pasarela real.
-- El actor de cada operación se envía en el header opcional `X-User-Id`; si no llega, se registra `SYSTEM`.
+- El actor de cada operación (quién decide, quién desembolsa) es el usuario del token de acceso; no se envía en la petición.
 
 **Decisiones tomadas**
 
@@ -351,6 +352,7 @@ Las pruebas replican la misma estructura en `src/test/java`.
 | 2026-12-21 | El seguimiento (RF-19) se guarda en PostgreSQL, en la tabla `loan_application_status_history`, en lugar de Cassandra: alimentado por el evento `LoanApplicationStatusChanged` |
 | 2026-12-21 | La mensajería usa Kafka en lugar de RabbitMQ, como se vio en el curso |
 | 2026-12-22 | MySQL se agrega como segunda base intercambiable por perfil, con los mismos adaptadores JPA: el adaptador es por tecnología, no por motor |
+| 2026-12-23 | La API se protege con OAuth2 (JWT) y acepta tokens de Keycloak y de Spring Authorization Server a la vez; los roles son customer, analyst, committee y admin. La atribución para decidir (RN-07b) es regla de dominio |
 
 **Decisiones abiertas**
 

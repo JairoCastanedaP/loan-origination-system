@@ -6,7 +6,9 @@ info:
 http:
   method: POST
   url: "{{BASE_URL}}/loan-applications/expirations"
-  auth: inherit
+  auth:
+    type: bearer
+    token: "{{ADMIN_TOKEN}}"
 
 runtime:
   assertions:

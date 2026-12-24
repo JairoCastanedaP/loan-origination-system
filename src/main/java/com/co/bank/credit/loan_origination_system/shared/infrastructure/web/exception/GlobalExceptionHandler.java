@@ -6,6 +6,7 @@ import com.co.bank.credit.loan_origination_system.shared.application.exception.R
 import com.co.bank.credit.loan_origination_system.shared.application.exception.ServiceUnavailableException;
 import com.co.bank.credit.loan_origination_system.shared.domain.exception.BusinessRuleException;
 import com.co.bank.credit.loan_origination_system.shared.domain.exception.DomainException;
+import com.co.bank.credit.loan_origination_system.shared.domain.exception.InsufficientAuthorityException;
 import jakarta.servlet.http.HttpServletRequest;
 import com.co.bank.credit.loan_origination_system.shared.infrastructure.observability.CurrentTrace;
 import org.slf4j.Logger;
@@ -99,6 +100,13 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleServiceUnavailable(ServiceUnavailableException ex,
                                                                   HttpServletRequest request) {
         return build(HttpStatus.SERVICE_UNAVAILABLE, ex.getCode(), ex.getMessage(), request, null);
+    }
+
+    /** Regla de negocio sobre quién puede hacer qué (RN-07b): el rol alcanza para la ruta, pero no para este caso. */
+    @ExceptionHandler(InsufficientAuthorityException.class)
+    public ResponseEntity<ErrorResponse> handleInsufficientAuthority(InsufficientAuthorityException ex,
+                                                                     HttpServletRequest request) {
+        return build(HttpStatus.FORBIDDEN, ex.getRuleCode(), ex.getMessage(), request, null);
     }
 
     @ExceptionHandler(BusinessRuleException.class)

@@ -4,6 +4,7 @@ import com.co.bank.credit.loan_origination_system.loanapplication.application.po
 import com.co.bank.credit.loan_origination_system.loanapplication.application.port.in.command.ApproveLoanApplicationCommand;
 import com.co.bank.credit.loan_origination_system.loanapplication.application.port.out.LoanApplicationCommandPort;
 import com.co.bank.credit.loan_origination_system.loanapplication.domain.CreditPolicy;
+import com.co.bank.credit.loan_origination_system.loanapplication.domain.Decider;
 import com.co.bank.credit.loan_origination_system.loanapplication.domain.LoanApplication;
 import com.co.bank.credit.loan_origination_system.shared.application.port.out.PublishDomainEventsPort;
 
@@ -24,7 +25,7 @@ public class ApproveLoanApplicationService extends LoanApplicationActionService 
     public void approve(ApproveLoanApplicationCommand command) {
         Objects.requireNonNull(command, "command cannot be null");
         LoanApplication application = load(command.loanApplicationId());
-        application.approve(command.decidedBy(), command.justification(), policy, now());
+        application.approve(new Decider(command.decidedBy(), command.authorities()), command.justification(), policy, now());
         saveAndPublish(application);
     }
 }

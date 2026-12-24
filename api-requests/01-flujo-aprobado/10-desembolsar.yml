@@ -6,13 +6,9 @@ info:
 http:
   method: POST
   url: "{{BASE_URL}}/loan-applications/{{LOAN_ID}}/disbursement"
-  body:
-    type: json
-    data: |-
-      {
-        "disbursedBy": "operaciones-01"
-      }
-  auth: inherit
+  auth:
+    type: bearer
+    token: "{{ANALYST_TOKEN}}"
 
 runtime:
   assertions:
@@ -21,7 +17,7 @@ runtime:
       value: "204"
 
 docs: |-
-  RF-17
+  RF-17. Lo registra el analista; quién desembolsa se toma del token.
 
 settings:
   encodeUrl: true
