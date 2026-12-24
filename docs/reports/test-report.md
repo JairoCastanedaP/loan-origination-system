@@ -1,8 +1,8 @@
 # Reporte de pruebas
 
-Generado con `./mvnw clean verify` el 2026-12-23.
+Generado con `./mvnw clean verify` el 2026-12-24.
 
-**518 pruebas, 0 fallidas.** El proveedor de identidad `auth-server` tiene además sus propias 4 pruebas (`./mvnw -f auth-server/pom.xml verify`).
+**532 pruebas, 0 fallidas.** El proveedor de identidad `auth-server` tiene además sus propias 4 pruebas (`./mvnw -f auth-server/pom.xml verify`).
 
 | Suite | Pruebas | Fallidas |
 |---|---|---|
@@ -11,7 +11,7 @@ Generado con `./mvnw clean verify` el 2026-12-23.
 | `api.ObservabilityApiTest` | 5 | 0 |
 | `api.RiskBureauUnavailableApiTest` | 1 | 0 |
 | `api.SecurityApiTest` | 34 | 0 |
-| `architecture.HexagonalArchitectureTest` | 13 | 0 |
+| `architecture.HexagonalArchitectureTest` | 17 | 0 |
 | `creditproduct.application.CreditProductServicesTest` | 5 | 0 |
 | `creditproduct.domain.CreditProductIdTest` | 6 | 0 |
 | `creditproduct.domain.CreditProductTest` | 15 | 0 |
@@ -32,6 +32,7 @@ Generado con `./mvnw clean verify` el 2026-12-23.
 | `loanapplication.domain.LoanApplicationTest` | 18 | 0 |
 | `loanapplication.domain.amortization.AmortizationCalculatorTest` | 4 | 0 |
 | `loanapplication.infrastructure.in.event.LoanApplicationOutboxListenerTest` | 4 | 0 |
+| `loanapplication.infrastructure.in.rest.controller.LoanApplicationControllerWebMvcTest` | 10 | 0 |
 | `loanapplication.infrastructure.out.metrics.LoanApplicationMetricsRecorderTest` | 4 | 0 |
 | `loanapplication.infrastructure.out.riskbureau.RestRiskBureauAdapterContractTest` | 5 | 0 |
 | `loanapplication.infrastructure.out.riskbureau.RestRiskBureauAdapterResilienceTest` | 6 | 0 |

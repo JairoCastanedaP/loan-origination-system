@@ -272,11 +272,11 @@ loan_origination_system/
 │   └── infrastructure/
 │       ├── config/                 Beans de Spring que crean los servicios
 │       ├── in/rest/                Controllers y DTOs
+│       ├── in/event/               Listeners de eventos de dominio: seguimiento y outbox, con el contrato del mensaje
 │       ├── in/scheduler/           Job de vencimiento de solicitudes
 │       ├── out/persistence/        PostgreSQL con Spring Data JPA
 │       ├── out/riskbureau/         Cliente REST de la central de riesgo
-│       ├── out/persistence/jpa/    Solicitudes y seguimiento en PostgreSQL
-│       └── out/messaging/          Publicador Kafka (fase 07)
+│       └── out/persistence/jpa/    Solicitudes y seguimiento en PostgreSQL
 ├── customer/                       Cliente: domain, application, infrastructure
 ├── creditproduct/                  Producto de crédito: domain, application, infrastructure
 ├── survey/                         Encuesta de satisfacción: domain, application, infrastructure

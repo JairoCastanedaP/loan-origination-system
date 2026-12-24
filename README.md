@@ -13,7 +13,7 @@ Gestiona la solicitud de crédito desde la radicación hasta el desembolso: requ
 ![ArchUnit](https://img.shields.io/badge/ArchUnit-1.5.1-blue)
 [![CI/CD](https://github.com/JairoCastanedaP/loan-origination-system/actions/workflows/ci.yml/badge.svg)](https://github.com/JairoCastanedaP/loan-origination-system/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/JairoCastanedaP/loan-origination-system/actions/workflows/codeql.yml/badge.svg)](https://github.com/JairoCastanedaP/loan-origination-system/actions/workflows/codeql.yml)
-![Pruebas](https://img.shields.io/badge/pruebas-518%20pasando-brightgreen)
+![Pruebas](https://img.shields.io/badge/pruebas-532%20pasando-brightgreen)
 ![Cobertura](https://img.shields.io/badge/cobertura%20domain%2Bapplication-94%25-brightgreen)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
 ![MySQL](https://img.shields.io/badge/MySQL-8.4-4479A1?logo=mysql&logoColor=white)
@@ -110,6 +110,59 @@ Los umbrales de RN-05 a RN-08 están reunidos en `CreditPolicy` para que sean co
 
 ## 🧱 Arquitectura
 
+### Vista de alto nivel: cómo se comunican los componentes
+
+```mermaid
+flowchart LR
+    U["Usuarios<br/>cliente · analista · comité · admin<br/>(Bruno, Swagger UI o un frontend)"]
+    subgraph IDPS["Proveedores de identidad"]
+        KC["Keycloak<br/>:8180"]
+        SAS["Spring Authorization Server<br/>:9000"]
+    end
+    subgraph API["loan-origination-system · Spring Boot · :8085"]
+        REST["REST API v1<br/>resource server OAuth2"]
+        JOBX["Job de vencimiento"]
+        CONS["Consumidor de notificaciones<br/>idempotente"]
+        CORE{{"Casos de uso + dominio"}}
+        JPA["Adaptador JPA"]
+        RC["Cliente REST<br/>Retry + circuit breaker"]
+        RELAYX["Outbox + relay"]
+        OTEL["OpenTelemetry"]
+        REST --> CORE
+        JOBX --> CORE
+        CONS --> CORE
+        CORE --> JPA
+        CORE --> RC
+        CORE --> RELAYX
+    end
+    DB[("PostgreSQL o MySQL<br/>datos + tabla outbox")]
+    BUREAU["Central de riesgo<br/>API REST (WireMock :8089)"]
+    BROKER[["Kafka o RabbitMQ<br/>loan-application-events · DLT/DLQ"]]
+    GRAF["Grafana LGTM<br/>Prometheus · Tempo · Loki · :3000"]
+
+    U -- "1 · pide un token" --> IDPS
+    U -- "2 · HTTPS + Bearer JWT" --> REST
+    IDPS -. "3 · claves públicas (JWKS)" .-> REST
+    JPA -- "4 · SQL, una transacción" --> DB
+    RC -- "5 · GET /scores/{doc}" --> BUREAU
+    RELAYX -- "6 · publica" --> BROKER
+    BROKER -. "7 · consume (asíncrono)" .-> CONS
+    OTEL -- "8 · OTLP" --> GRAF
+```
+
+1. El usuario pide un token a uno de los dos proveedores de identidad.
+2. Llama a la API con ese token.
+3. La API no consulta al proveedor en cada petición: descarga una vez sus claves públicas y verifica la firma.
+4. El adaptador JPA guarda el cambio de estado y el evento en la tabla outbox, en la misma transacción.
+5. El cliente REST consulta el score en la central de riesgo.
+6. El relay publica los eventos del outbox en Kafka o RabbitMQ.
+7. El consumidor de la misma aplicación los recibe y registra las notificaciones sin repetirlas.
+8. Las trazas, métricas y logs salen por OTLP hacia Grafana.
+
+Cada dependencia externa está detrás de un puerto: cambiar la base, el broker, la central o el proveedor de identidad es cambiar de adaptador o de configuración.
+
+### Dentro del hexágono
+
 ```mermaid
 flowchart LR
     IDP["Keycloak · Spring Authorization Server<br/>tokens JWT"]
@@ -164,6 +217,7 @@ flowchart LR
 - El dominio usa algo distinto de `java.*` y del propio dominio.
 - La aplicación usa Spring, Jakarta, Hibernate o Lombok.
 - `shared` depende de un módulo de negocio, o un módulo usa los adaptadores o los servicios de otro.
+- Un adaptador usa a otro: uno de entrada a uno de salida (o al revés), o dos de la misma dirección entre sí (REST y mensajería, persistencia y central de riesgo). Cada adaptador habla solo con un puerto.
 - Los eventos no son `record` que implementan `DomainEvent`, o los puertos no son interfaces.
 
 </details>
@@ -193,9 +247,8 @@ src/main/java/com/co/bank/credit/loan_origination_system/
 ├── loanapplication/   Solicitud de crédito (módulo central)
 │   ├── domain/            LoanApplication, estados, CreditPolicy, eventos, amortización
 │   ├── application/       port/in, port/out, service
-│   └── infrastructure/    config, in/rest, in/event, in/messaging, in/scheduler,
-│                          out/persistence (jpa y memoria), out/messaging (contrato del mensaje),
-│                          out/riskbureau, out/metrics
+│   └── infrastructure/    config, in/rest, in/event (listeners y contrato del mensaje), in/scheduler,
+│                          out/persistence (jpa y memoria), out/riskbureau, out/metrics
 ├── customer/          Cliente
 ├── creditproduct/     Producto de crédito
 ├── survey/            Encuesta de satisfacción
@@ -324,7 +377,7 @@ cd api-requests && IDP_CLIENT_SECRET=tu-secreto npx @usebruno/cli run -r --env-v
 ./mvnw clean verify
 ```
 
-Ejecuta las 518 pruebas (más las 4 de `auth-server`: `./mvnw -f auth-server/pom.xml verify`) y verifica que la cobertura de domain y application sea de al menos 70 % (hoy 94 %). El contract test con PostgreSQL y MySQL usa Testcontainers, así que Docker debe estar encendido. Reportes: [`docs/reports/test-report.md`](docs/reports/test-report.md) y [`docs/reports/coverage/index.html`](docs/reports/coverage/index.html).
+Ejecuta las 532 pruebas (más las 4 de `auth-server`: `./mvnw -f auth-server/pom.xml verify`) y verifica que la cobertura de domain y application sea de al menos 70 % (hoy 94 %). El contract test con PostgreSQL y MySQL usa Testcontainers, así que Docker debe estar encendido. Reportes: [`docs/reports/test-report.md`](docs/reports/test-report.md) y [`docs/reports/coverage/index.html`](docs/reports/coverage/index.html).
 
 <details>
 <summary><b>Otras opciones</b></summary>
@@ -567,7 +620,7 @@ Cada push o pull request ejecuta el pipeline de [`.github/workflows/ci.yml`](.gi
 
 ```mermaid
 flowchart LR
-    A[Push o PR] --> B[Build y pruebas<br/>518 pruebas · JaCoCo ≥ 70 %]
+    A[Push o PR] --> B[Build y pruebas<br/>532 pruebas · JaCoCo ≥ 70 %]
     B --> C[Imagen Docker<br/>construida una vez]
     C --> D[Trivy<br/>HIGH/CRITICAL corregibles = falla]
     D --> E1[E2E postgres<br/>Kafka · Keycloak]
@@ -613,7 +666,7 @@ docker pull ghcr.io/jairocastanedap/loan-origination-system:latest
 | **Driving** (2) | REST v1 con DTOs, `@RestControllerAdvice`, OpenAPI y **seguridad OAuth2** (resource server que valida JWT de Keycloak y de Spring Authorization Server, con roles por ruta); consumidores de Kafka y de RabbitMQ que invocan el mismo `RegisterNotificationUseCase`, **idempotentes** por `eventId` y con reintentos y *dead letter* (tópico `.DLT` o cola `.dlq`); además, el job programado de vencimiento |
 | **Driven** (2) | JPA con entidades y mappers propios, que funciona sobre PostgreSQL o MySQL; los eventos salen por `PublishDomainEventsPort`, se guardan en el **outbox** (`OutboxPort`) y se publican en Kafka o RabbitMQ (`MessageBrokerPort`); la central de riesgo es un cliente REST (`RestClient`) con Resilience4j |
 | **Plug & Play** (2) | Perfiles `postgres` ↔ `mysql` ↔ `memory` (todos los puertos de persistencia), `MESSAGING_BROKER=kafka/rabbitmq/none`, `RISK_BUREAU_MODE=simulated/rest` y los proveedores de identidad (Keycloak o Spring Authorization Server, o cualquiera configurado por propiedades), sin recompilar (ver abajo) |
-| **Testing** (3) | Dominio sin Spring, servicios con fakes, API con MockMvc, **contract tests** de puertos con **Testcontainers**: clientes y outbox (memoria, PostgreSQL y MySQL), broker (Kafka y RabbitMQ reales) y central de riesgo (simulada y REST); **seguridad** con tokens firmados por dos proveedores de prueba (firma, emisor, audiencia, expiración y la matriz de permisos completa); **ArchUnit** y **JaCoCo 94 %** |
+| **Testing** (3) | Dominio sin Spring, servicios con fakes, el adaptador REST aislado con **`@WebMvcTest`** (casos de uso simulados con Mockito: HTTP → comando, validación, errores y permisos), API completa con MockMvc, **contract tests** de puertos con **Testcontainers**: clientes y outbox (memoria, PostgreSQL y MySQL), broker (Kafka y RabbitMQ reales) y central de riesgo (simulada y REST); **seguridad** con tokens firmados por dos proveedores de prueba (firma, emisor, audiencia, expiración y la matriz de permisos completa); **ArchUnit** y **JaCoCo 94 %** |
 | **Otros** (2) | **Seguridad OAuth2/JWT** con dos proveedores de identidad y la atribución del comité como regla de dominio, CQRS (puertos de comando y de consulta separados), patrón **Transactional Outbox** con RabbitMQ como broker alternativo, patrón Decorator para transacciones y observación, **observabilidad con OpenTelemetry** (trazas distribuidas, métricas de negocio y RED, logs JSON correlacionados por `traceId`, Grafana con dashboard como código), resiliencia con reintentos y DLT, y **CI/CD con GitHub Actions**: pruebas, imagen escaneada con Trivy, E2E con Bruno en tres combinaciones de base, broker y proveedor de identidad, publicación en GHCR y releases por tag, más CodeQL y Dependabot |
 
 <details>
@@ -621,12 +674,12 @@ docker pull ghcr.io/jairocastanedap/loan-origination-system:latest
 
 1. Arrancar con PostgreSQL y Kafka (`./mvnw spring-boot:run`), registrar datos con la colección de Bruno y ver el evento en [Kafka UI](http://localhost:7086) y las notificaciones en `GET /loan-applications/{id}/notifications`.
 2. Detener y arrancar con la otra implementación, sin recompilar:
-   - MySQL en lugar de PostgreSQL (`docker compose --profile mysql up -d`): `java -jar target/loan-origination-system-1.3.0.jar --spring.profiles.active=mysql`
-   - Persistencia en memoria y sin Kafka: `java -jar target/loan-origination-system-1.3.0.jar --spring.profiles.active=memory`
-   - PostgreSQL sin broker: `MESSAGING_BROKER=none java -jar target/loan-origination-system-1.3.0.jar`
-   - RabbitMQ en lugar de Kafka (`docker compose --profile rabbitmq up -d`): `MESSAGING_BROKER=rabbitmq java -jar target/loan-origination-system-1.3.0.jar`
+   - MySQL en lugar de PostgreSQL (`docker compose --profile mysql up -d`): `java -jar target/loan-origination-system-1.3.1.jar --spring.profiles.active=mysql`
+   - Persistencia en memoria y sin Kafka: `java -jar target/loan-origination-system-1.3.1.jar --spring.profiles.active=memory`
+   - PostgreSQL sin broker: `MESSAGING_BROKER=none java -jar target/loan-origination-system-1.3.1.jar`
+   - RabbitMQ en lugar de Kafka (`docker compose --profile rabbitmq up -d`): `MESSAGING_BROKER=rabbitmq java -jar target/loan-origination-system-1.3.1.jar`
    - Con la API en contenedor, la misma imagen y otro perfil: `APP_PROFILE=memory docker compose --profile app up -d app`
-   - Central de riesgo REST en lugar de la simulada: `RISK_BUREAU_MODE=rest java -jar target/loan-origination-system-1.3.0.jar`
+   - Central de riesgo REST en lugar de la simulada: `RISK_BUREAU_MODE=rest java -jar target/loan-origination-system-1.3.1.jar`
    - Tokens de otro proveedor de identidad: la colección de Bruno con `--env-var TOKEN_URL=http://localhost:9000/oauth2/token`, contra la misma API sin reiniciarla
 3. Repetir el flujo: los casos de uso son los mismos, solo cambian los adaptadores.
 4. Ejecutar los contract tests: el de clientes pasa contra la implementación en memoria y contra el mismo adaptador JPA en PostgreSQL y en MySQL; el de la central de riesgo, contra el adaptador simulado y contra el REST con WireMock: `./mvnw test -Dtest='*ContractTest'`
@@ -639,7 +692,7 @@ PostgreSQL y MySQL usan **un solo adaptador JPA** por agregado: en hexagonal el 
 
 - [Análisis de requerimientos](docs/01-analisis-de-requerimientos.md): alcance, actores, requerimientos funcionales y no funcionales, reglas de negocio y modelo de dominio.
 - [Roadmap de entregas](docs/02-roadmap.md): fases, ramas y detalle de lo construido en cada una.
-- [Presentación](docs/sustentacion-loan-origination-system.pptx): 23 diapositivas con el caso, el hexágono en detalle (puertos, adaptadores y dobles de prueba), las decisiones por capa, la resiliencia de la central de riesgo, Docker, el pipeline de CI/CD y el guion de la demo en las notas del orador.
+- [Presentación](docs/sustentacion-loan-origination-system.pptx): 31 diapositivas con el caso, la vista de alto nivel de los componentes, el hexágono en detalle (puertos, adaptadores y dobles de prueba), las carpetas de un módulo, el recorrido real de una evaluación de riesgo, las decisiones por capa, la resiliencia, la observabilidad, el outbox, la seguridad OAuth2, Docker (vista general y detalle), el CI/CD como esquema, el pipeline de CI/CD y el guion de la demo en las notas del orador.
 
 ## 🙏 Créditos
 

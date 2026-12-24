@@ -419,3 +419,23 @@ Objetivo: que ningún evento se pierda ni se publique sin que el cambio de negoc
 **Cierre: versión 1.3.0**
 
 - `pom.xml` en `1.3.0` (la API y `auth-server`). Fusión en `develop` y `main`, y tag `v1.3.0`.
+- El pipeline del tag pasó completo: el release `v1.3.0` tiene el jar adjunto y GHCR publica la imagen como `1.3.0`, `1.3` y `latest`.
+
+### Ajustes de pruebas según la rúbrica (rama `test/webmvc-archunit`, PR #9)
+
+Dos puntos que la rúbrica nombra de forma explícita en Testing y que faltaban tal cual:
+
+- **`@WebMvcTest` del adaptador REST** (`LoanApplicationControllerWebMvcTest`, 10 pruebas): Spring levanta solo la capa web (controlador, validación, `GlobalExceptionHandler`, JSON y seguridad) y los casos de uso son dobles de Mockito. Verifica que el adaptador traduce bien en las dos direcciones: el cuerpo y la URL se convierten en el comando correcto, quién decide y quién desembolsa salen del token aunque el cuerpo diga otra cosa, un DTO inválido o un id que no es UUID dan 400 sin llamar al caso de uso, las excepciones se vuelven 404 y 422 con su código de regla, y sin token o con un rol sin permiso la petición no llega al controlador.
+- **Los adaptadores no se llaman entre sí** (4 reglas nuevas de ArchUnit, 17 en total): un adaptador de entrada no usa uno de salida ni al revés, y los de la misma dirección son independientes entre sí.
+  - La regla encontró un caso real: el listener que guarda los eventos en el outbox (`in/event`) usaba el mensaje de integración y su mapper, que estaban en `out/messaging` aunque ahí no había ningún adaptador de salida. Se movieron a `in/event`, junto al listener que los usa, igual que los DTO REST viven junto a su controlador.
+- Resultado: 532 pruebas, 0 fallas, cobertura de domain y application en 94,5 %.
+- En el CI, la rama `test/**` no dispara el pipeline por push: se probó con el pull request #9 hacia `develop`. Después del merge, la construcción de la imagen falló una vez por un problema de red del runner y pasó al volver a ejecutarla.
+
+**Presentación y README**
+
+- La presentación pasa a 31 diapositivas: carpetas reales del módulo `loanapplication`, recorrido real de la evaluación de riesgo (10 pasos), vista de alto nivel de los componentes, Docker en tu equipo, en el CI y en GHCR, y el pipeline de CI/CD como esquema.
+- El README suma la vista de alto nivel en Mermaid, con los 8 flujos explicados.
+
+**Cierre: versión 1.3.1**
+
+- Versión de mantenimiento, sin cambios de funcionalidad: `pom.xml` en `1.3.1` (la API y `auth-server`). Fusión de `develop` en `main` y tag `v1.3.1`.

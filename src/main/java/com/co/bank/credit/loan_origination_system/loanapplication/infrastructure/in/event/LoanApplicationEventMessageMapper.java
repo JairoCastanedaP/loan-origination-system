@@ -1,4 +1,4 @@
-package com.co.bank.credit.loan_origination_system.loanapplication.infrastructure.out.messaging;
+package com.co.bank.credit.loan_origination_system.loanapplication.infrastructure.in.event;
 
 import com.co.bank.credit.loan_origination_system.loanapplication.domain.event.LoanApplicationApproved;
 import com.co.bank.credit.loan_origination_system.loanapplication.domain.event.LoanApplicationDisbursed;

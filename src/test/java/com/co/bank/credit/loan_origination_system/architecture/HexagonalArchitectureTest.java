@@ -84,6 +84,35 @@ class HexagonalArchitectureTest {
                     + "la infraestructura de shared (web, configuración) sí es común")
             .allowEmptyShould(true);
 
+    // Los adaptadores no se llaman entre sí: cada uno habla solo con un puerto. Si el controlador REST usara el
+    // adaptador JPA, o el de la central de riesgo usara el de persistencia, se saltarían el caso de uso y sus reglas
+
+    @ArchTest
+    static final ArchRule drivingAdaptersDoNotUseDrivenAdapters = noClasses()
+            .that().resideInAPackage("..infrastructure.in..")
+            .should().dependOnClassesThat().resideInAPackage("..infrastructure.out..")
+            .because("un adaptador de entrada invoca un caso de uso (puerto in), nunca un adaptador de salida");
+
+    @ArchTest
+    static final ArchRule drivenAdaptersDoNotUseDrivingAdapters = noClasses()
+            .that().resideInAPackage("..infrastructure.out..")
+            .should().dependOnClassesThat().resideInAPackage("..infrastructure.in..")
+            .because("un adaptador de salida implementa un puerto out y no conoce a quien llama al caso de uso");
+
+    @ArchTest
+    static final ArchRule drivingAdaptersAreIndependent = slices()
+            .matching("com.co.bank.credit.loan_origination_system.(*).infrastructure.in.(*)..")
+            .should().notDependOnEachOther()
+            .because("REST, consumidores de mensajería y jobs son entradas independientes al mismo caso de uso")
+            .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule drivenAdaptersAreIndependent = slices()
+            .matching("com.co.bank.credit.loan_origination_system.(*).infrastructure.out.(*)..")
+            .should().notDependOnEachOther()
+            .because("persistencia, central de riesgo, mensajería y métricas son salidas independientes")
+            .allowEmptyShould(true);
+
     @ArchTest
     static final ArchRule applicationOfAModuleIsPrivate = slices()
             .matching("com.co.bank.credit.loan_origination_system.(*).application.service..")
