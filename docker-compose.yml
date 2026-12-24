@@ -3,14 +3,16 @@
 # =====================================================================================================
 #
 #  Docker Compose crea a partir de este archivo:
-#    - un CONTENEDOR por cada servicio (postgres, mysql, kafka, rabbitmq, kafka-ui, risk-bureau, observability, app);
+#    - un CONTENEDOR por cada servicio (postgres, mysql, kafka, rabbitmq, kafka-ui, risk-bureau, keycloak,
+#      auth-server, observability, app);
 #    - una RED interna (loan-origination-system_default) donde los contenedores se encuentran por el
 #      nombre del servicio: la app llega a la base en "postgres:5432", no en "localhost";
 #    - los VOLÚMENES con nombre (postgres-data, mysql-data, rabbitmq-data, observability-data), que guardan los datos fuera
 #      del contenedor.
 #
 #  Uso:
-#    docker compose up -d                                    PostgreSQL, Kafka, Kafka UI y la central de riesgo (la API se corre con ./mvnw)
+#    docker compose up -d                                    PostgreSQL, Kafka, Kafka UI, la central de riesgo y los dos
+#                                                            proveedores de identidad (la API se corre con ./mvnw)
 #    docker compose --profile mysql up -d                    lo anterior + MySQL
 #    docker compose --profile app up -d                      lo anterior + la API en contenedor
 #    APP_PROFILE=memory docker compose --profile app up -d app    cambiar el perfil de la API (sin reconstruir)
@@ -175,6 +177,51 @@ services:
       retries: 20
 
   # ---------------------------------------------------------------------------------------------------
+  #  Proveedores de identidad: la API acepta tokens de los dos a la vez (ver README, sección Seguridad)
+  # ---------------------------------------------------------------------------------------------------
+  #  Keycloak: servidor de identidad empresarial. El realm (roles, clientes y audiencia) se importa al arrancar
+  #  desde identity/keycloak, así que la configuración vive en el repositorio y no a mano en la consola.
+  #  Consola de administración: http://localhost:8180 (usuario admin, contraseña KEYCLOAK_ADMIN_PASSWORD).
+  #  KC_HOSTNAME fija el emisor de los tokens en http://localhost:8180: es la dirección con la que lo ven Bruno y el
+  #  navegador. La API, dentro de la red de Docker, descarga las claves por http://keycloak:8080.
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    # start-dev: HTTP y caché local, para desarrollo. En producción: "start" con TLS y una base de datos externa
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-${DB_PASSWORD:?Define DB_PASSWORD en .env}}
+      KC_HOSTNAME: http://localhost:${KEYCLOAK_PORT:-8180}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+      # El realm usa ${IDP_CLIENT_SECRET}: cada cliente de demostración tiene ese secreto base más su nombre
+      IDP_CLIENT_SECRET: ${IDP_CLIENT_SECRET:-${DB_PASSWORD:?Define DB_PASSWORD en .env}}
+    volumes:
+      - ./identity/keycloak:/opt/keycloak/data/import:ro
+    ports:
+      - "127.0.0.1:${KEYCLOAK_PORT:-8180}:8080"
+    healthcheck:
+      # La imagen no trae curl ni wget: se consulta /health/ready (puerto de gestión 9000) con bash puro
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+      start_period: 20s
+
+  #  Spring Authorization Server: un proveedor de identidad propio, construido con Spring (carpeta auth-server).
+  #  Mismo papel que Keycloak, otra implementación: emite tokens con los roles en el claim "roles".
+  auth-server:
+    build:
+      context: .
+      dockerfile: auth-server/Dockerfile
+    image: loan-origination-auth-server:local
+    environment:
+      AUTH_SERVER_ISSUER: http://localhost:${AUTH_SERVER_PORT:-9000}
+      IDP_CLIENT_SECRET: ${IDP_CLIENT_SECRET:-${DB_PASSWORD:?Define DB_PASSWORD en .env}}
+    ports:
+      - "127.0.0.1:${AUTH_SERVER_PORT:-9000}:9000"
+
+  # ---------------------------------------------------------------------------------------------------
   #  Observabilidad: Grafana + colector OpenTelemetry + Prometheus + Tempo + Loki en un solo contenedor
   # ---------------------------------------------------------------------------------------------------
   #  La app envía sus tres señales por OTLP al colector (puerto 4318) y este las reparte:
@@ -248,6 +295,11 @@ services:
       OTLP_EXPORT_ENABLED: ${OTLP_EXPORT_ENABLED:-false}
       OTLP_ENDPOINT: http://observability:4318
       APP_ENVIRONMENT: docker
+      # Proveedores de identidad: el emisor (iss) es la dirección pública; las claves se leen por la red interna
+      KEYCLOAK_ISSUER: http://localhost:${KEYCLOAK_PORT:-8180}/realms/loan-origination
+      KEYCLOAK_JWK_SET_URI: http://keycloak:8080/realms/loan-origination/protocol/openid-connect/certs
+      AUTH_SERVER_ISSUER: http://localhost:${AUTH_SERVER_PORT:-9000}
+      AUTH_SERVER_JWK_SET_URI: http://auth-server:9000/oauth2/jwks
     # Mismo puerto que ./mvnw: no corras los dos a la vez, o cambia APP_PORT en .env
     ports:
       - "127.0.0.1:${APP_PORT:-8085}:8085"
@@ -267,6 +319,12 @@ services:
         condition: service_healthy
         required: false
       risk-bureau:
+        condition: service_healthy
+        required: false
+      keycloak:
+        condition: service_healthy
+        required: false
+      auth-server:
         condition: service_healthy
         required: false
       observability:

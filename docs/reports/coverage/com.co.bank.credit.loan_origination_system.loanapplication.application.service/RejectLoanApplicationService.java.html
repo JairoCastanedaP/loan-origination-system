@@ -4,6 +4,7 @@ import com.co.bank.credit.loan_origination_system.loanapplication.application.po
 import com.co.bank.credit.loan_origination_system.loanapplication.application.port.in.command.RejectLoanApplicationCommand;
 import com.co.bank.credit.loan_origination_system.loanapplication.application.port.out.LoanApplicationCommandPort;
 import com.co.bank.credit.loan_origination_system.loanapplication.domain.CreditPolicy;
+import com.co.bank.credit.loan_origination_system.loanapplication.domain.Decider;
 import com.co.bank.credit.loan_origination_system.loanapplication.domain.LoanApplication;
 import com.co.bank.credit.loan_origination_system.shared.application.port.out.PublishDomainEventsPort;
 
@@ -16,16 +17,16 @@ public class RejectLoanApplicationService extends LoanApplicationActionService i
 
     public RejectLoanApplicationService(LoanApplicationCommandPort loanApplicationCommandPort,
                                         PublishDomainEventsPort publishDomainEventsPort, Clock clock, CreditPolicy policy) {
-<span class="fc" id="L19">        super(loanApplicationCommandPort, publishDomainEventsPort, clock);</span>
-<span class="fc" id="L20">        this.policy = Objects.requireNonNull(policy, &quot;policy cannot be null&quot;);</span>
-<span class="fc" id="L21">    }</span>
+<span class="fc" id="L20">        super(loanApplicationCommandPort, publishDomainEventsPort, clock);</span>
+<span class="fc" id="L21">        this.policy = Objects.requireNonNull(policy, &quot;policy cannot be null&quot;);</span>
+<span class="fc" id="L22">    }</span>
 
     @Override
     public void reject(RejectLoanApplicationCommand command) {
-<span class="fc" id="L25">        Objects.requireNonNull(command, &quot;command cannot be null&quot;);</span>
-<span class="fc" id="L26">        LoanApplication application = load(command.loanApplicationId());</span>
-<span class="fc" id="L27">        application.reject(command.decidedBy(), command.reason(), policy, now());</span>
-<span class="fc" id="L28">        saveAndPublish(application);</span>
-<span class="fc" id="L29">    }</span>
+<span class="fc" id="L26">        Objects.requireNonNull(command, &quot;command cannot be null&quot;);</span>
+<span class="fc" id="L27">        LoanApplication application = load(command.loanApplicationId());</span>
+<span class="fc" id="L28">        application.reject(new Decider(command.decidedBy(), command.authorities()), command.reason(), policy, now());</span>
+<span class="fc" id="L29">        saveAndPublish(application);</span>
+<span class="fc" id="L30">    }</span>
 }
-</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

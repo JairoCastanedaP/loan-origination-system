@@ -32,6 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @ActiveProfiles("memory")
 @AutoConfigureMockMvc
+@WithAllApiRoles
 class LoanOriginationApiTest {
 
     /** Los adaptadores en memoria se comparten entre pruebas: cada cliente usa un documento distinto. */
@@ -119,18 +120,20 @@ class LoanOriginationApiTest {
                 .andExpect(jsonPath("$.data.recommendation").value("APPROVE"));
 
         postJson(base + "/approval", """
-                {"decidedBy": "analista-01"}""").andExpect(status().isNoContent());
+                {}""").andExpect(status().isNoContent());
         mvc.perform(get(base + "/payment-plan"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.installments", hasSize(24)))
                 .andExpect(jsonPath("$.data.installments[23].balance").value(0.0));
-        postJson(base + "/disbursement", """
-                {"disbursedBy": "operaciones-01"}""").andExpect(status().isNoContent());
+        mvc.perform(post(base + "/disbursement")).andExpect(status().isNoContent());
 
         mvc.perform(get(base))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("DISBURSED"))
                 .andExpect(jsonPath("$.data.decision.followsRecommendation").value(true))
+                // Quién decide y quién desembolsa salen del usuario autenticado, no del cuerpo de la petición
+                .andExpect(jsonPath("$.data.decision.decidedBy").value(WithAllApiRoles.USERNAME))
+                .andExpect(jsonPath("$.data.disbursement.disbursedBy").value(WithAllApiRoles.USERNAME))
                 .andExpect(jsonPath("$.data.disbursement.amount").value(10000000.0))
                 .andExpect(jsonPath("$.data.cancellationReason").doesNotExist());
 
@@ -158,7 +161,7 @@ class LoanOriginationApiTest {
         String id = underReview(registerCustomer(720), createProduct());
         postJson("/api/v1/loan-applications/" + id + "/risk-assessment", "").andExpect(status().isOk());
         postJson("/api/v1/loan-applications/" + id + "/rejection", """
-                {"decidedBy": "analista-01", "reason": "Ingresos no verificables"}""")
+                {"reason": "Ingresos no verificables"}""")
                 .andExpect(status().isNoContent());
 
         mvc.perform(get("/api/v1/statistics"))
@@ -178,7 +181,7 @@ class LoanOriginationApiTest {
                 .andExpect(jsonPath("$.data.reasons[0]").value("INSUFFICIENT_SCORE"));
 
         postJson(base + "/approval", """
-                {"decidedBy": "analista-01"}""")
+                {}""")
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("RN-09a"));
     }

@@ -62,7 +62,7 @@ public class GetLoanStatisticsService implements GetLoanStatisticsUseCase {
 <span class="fc" id="L62">                        .average().orElse(0))</span>
 <span class="fc" id="L63">                .divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_EVEN);</span>
 <span class="fc" id="L64">        Map&lt;String, Long&gt; rejectionReasons = decided.stream()</span>
-<span class="pc bpc" id="L65" title="1 of 2 branches missed.">                .filter(a -&gt; !a.decision().approved())</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">                .filter(a -&gt; !a.decision().approved())</span>
 <span class="fc" id="L66">                .collect(Collectors.groupingBy(a -&gt; a.decision().justification(), TreeMap::new,</span>
 <span class="fc" id="L67">                        Collectors.counting()));</span>
 
@@ -76,4 +76,4 @@ public class GetLoanStatisticsService implements GetLoanStatisticsUseCase {
 <span class="fc" id="L76">                .orElse(productId.toString());</span>
     }
 }
-</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.16.202610240946</span></div></body></html>

@@ -10,9 +10,10 @@ http:
     type: json
     data: |-
       {
-        "decidedBy": "analista-01"
       }
-  auth: inherit
+  auth:
+    type: bearer
+    token: "{{ANALYST_TOKEN}}"
 
 runtime:
   assertions:
@@ -21,7 +22,8 @@ runtime:
       value: "204"
 
 docs: |-
-  RF-15. La decisión es del analista; si se aparta de la recomendación debe enviar justification.
+  RF-15. Decide el analista (token de demo-analyst). Quién decide se toma del token, no del cuerpo; si se aparta
+  de la recomendación debe enviar justification.
 
 settings:
   encodeUrl: true

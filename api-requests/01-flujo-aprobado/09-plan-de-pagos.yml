@@ -6,7 +6,9 @@ info:
 http:
   method: GET
   url: "{{BASE_URL}}/loan-applications/{{LOAN_ID}}/payment-plan"
-  auth: inherit
+  auth:
+    type: bearer
+    token: "{{CUSTOMER_TOKEN}}"
 
 runtime:
   assertions:

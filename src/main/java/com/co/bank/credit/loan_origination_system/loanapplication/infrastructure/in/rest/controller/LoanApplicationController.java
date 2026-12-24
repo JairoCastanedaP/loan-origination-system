@@ -4,7 +4,6 @@ import com.co.bank.credit.loan_origination_system.loanapplication.infrastructure
 import com.co.bank.credit.loan_origination_system.loanapplication.infrastructure.in.rest.dto.request.AttachRequirementRequest;
 import com.co.bank.credit.loan_origination_system.loanapplication.infrastructure.in.rest.dto.request.CancellationRequest;
 import com.co.bank.credit.loan_origination_system.loanapplication.infrastructure.in.rest.dto.request.CreateLoanApplicationRequest;
-import com.co.bank.credit.loan_origination_system.loanapplication.infrastructure.in.rest.dto.request.DisbursementRequest;
 import com.co.bank.credit.loan_origination_system.loanapplication.infrastructure.in.rest.dto.request.ObservationRequest;
 import com.co.bank.credit.loan_origination_system.loanapplication.infrastructure.in.rest.dto.request.RejectionRequest;
 import com.co.bank.credit.loan_origination_system.loanapplication.infrastructure.in.rest.dto.request.StudyFeePaymentRequest;
@@ -241,7 +240,7 @@ public interface LoanApplicationController {
             @Valid @RequestBody RejectionRequest request);
 
     @Operation(summary = "Registrar desembolso",
-            description = "RF-17. Solo solicitudes aprobadas, por el monto aprobado (RN-10).")
+            description = "RF-17. Solo solicitudes aprobadas, por el monto aprobado (RN-10). Quién desembolsa se toma del token.")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Desembolso registrado"),
             @ApiResponse(responseCode = "400", description = "Datos inválidos",
@@ -251,11 +250,10 @@ public interface LoanApplicationController {
             @ApiResponse(responseCode = "422", description = "Regla de negocio incumplida (el campo code indica cuál)",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
-    @PostMapping(value = "/{id}/disbursement", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @PostMapping(value = "/{id}/disbursement")
     ResponseEntity<Void> disburse(
             @Parameter(description = "Id de la solicitud", example = "3fa85f64-5717-4562-b3fc-2c963f66afa6")
-            @PathVariable UUID id,
-            @Valid @RequestBody DisbursementRequest request);
+            @PathVariable UUID id);
 
     @Operation(summary = "Cancelar solicitud",
             description = "RF-18. Solo en DRAFT o SUBMITTED (RN-11).")

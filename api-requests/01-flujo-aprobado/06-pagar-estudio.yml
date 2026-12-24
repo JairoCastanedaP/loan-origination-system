@@ -13,7 +13,9 @@ http:
         "amount": 80000,
         "paymentReference": "PSE-20261221-0001"
       }
-  auth: inherit
+  auth:
+    type: bearer
+    token: "{{CUSTOMER_TOKEN}}"
 
 runtime:
   assertions:

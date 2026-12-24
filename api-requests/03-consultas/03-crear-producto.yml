@@ -24,7 +24,9 @@ http:
           "PAY_STUBS"
         ]
       }
-  auth: inherit
+  auth:
+    type: bearer
+    token: "{{ADMIN_TOKEN}}"
 
 runtime:
   assertions:

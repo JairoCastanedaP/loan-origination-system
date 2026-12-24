@@ -30,6 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @AutoConfigureTracing
 @AutoConfigureMetrics
+@WithAllApiRoles
 class ObservabilityApiTest {
 
     private static final String TRACE_ID = "[0-9a-f]{32}";

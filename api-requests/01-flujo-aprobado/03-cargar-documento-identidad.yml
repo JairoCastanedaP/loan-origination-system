@@ -13,7 +13,9 @@ http:
         "requirementType": "IDENTITY_DOCUMENT",
         "documentReference": "docs/cc-laura.pdf"
       }
-  auth: inherit
+  auth:
+    type: bearer
+    token: "{{CUSTOMER_TOKEN}}"
 
 runtime:
   assertions:
