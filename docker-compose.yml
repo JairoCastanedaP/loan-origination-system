@@ -185,7 +185,7 @@ services:
   #  KC_HOSTNAME fija el emisor de los tokens en http://localhost:8180: es la dirección con la que lo ven Bruno y el
   #  navegador. La API, dentro de la red de Docker, descarga las claves por http://keycloak:8080.
   keycloak:
-    image: quay.io/keycloak/keycloak:26.8.2
+    image: quay.io/keycloak/keycloak:26.8.4-2
     # start-dev: HTTP y caché local, para desarrollo. En producción: "start" con TLS y una base de datos externa
     command: ["start-dev", "--import-realm"]
     environment:
