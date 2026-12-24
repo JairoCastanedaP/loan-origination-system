@@ -419,3 +419,4 @@ Objetivo: que ningún evento se pierda ni se publique sin que el cambio de negoc
 **Cierre: versión 1.3.0**
 
 - `pom.xml` en `1.3.0` (la API y `auth-server`). Fusión en `develop` y `main`, y tag `v1.3.0`.
+- El pipeline del tag pasó completo: el release `v1.3.0` tiene el jar adjunto y GHCR publica la imagen como `1.3.0`, `1.3` y `latest`.
