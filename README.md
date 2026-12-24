@@ -13,7 +13,7 @@ Gestiona la solicitud de crédito desde la radicación hasta el desembolso: requ
 ![ArchUnit](https://img.shields.io/badge/ArchUnit-1.5.1-blue)
 [![CI/CD](https://github.com/JairoCastanedaP/loan-origination-system/actions/workflows/ci.yml/badge.svg)](https://github.com/JairoCastanedaP/loan-origination-system/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/JairoCastanedaP/loan-origination-system/actions/workflows/codeql.yml/badge.svg)](https://github.com/JairoCastanedaP/loan-origination-system/actions/workflows/codeql.yml)
-![Pruebas](https://img.shields.io/badge/pruebas-518%20pasando-brightgreen)
+![Pruebas](https://img.shields.io/badge/pruebas-532%20pasando-brightgreen)
 ![Cobertura](https://img.shields.io/badge/cobertura%20domain%2Bapplication-94%25-brightgreen)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
 ![MySQL](https://img.shields.io/badge/MySQL-8.4-4479A1?logo=mysql&logoColor=white)
@@ -164,6 +164,7 @@ flowchart LR
 - El dominio usa algo distinto de `java.*` y del propio dominio.
 - La aplicación usa Spring, Jakarta, Hibernate o Lombok.
 - `shared` depende de un módulo de negocio, o un módulo usa los adaptadores o los servicios de otro.
+- Un adaptador usa a otro: uno de entrada a uno de salida (o al revés), o dos de la misma dirección entre sí (REST y mensajería, persistencia y central de riesgo). Cada adaptador habla solo con un puerto.
 - Los eventos no son `record` que implementan `DomainEvent`, o los puertos no son interfaces.
 
 </details>
@@ -193,9 +194,8 @@ src/main/java/com/co/bank/credit/loan_origination_system/
 ├── loanapplication/   Solicitud de crédito (módulo central)
 │   ├── domain/            LoanApplication, estados, CreditPolicy, eventos, amortización
 │   ├── application/       port/in, port/out, service
-│   └── infrastructure/    config, in/rest, in/event, in/messaging, in/scheduler,
-│                          out/persistence (jpa y memoria), out/messaging (contrato del mensaje),
-│                          out/riskbureau, out/metrics
+│   └── infrastructure/    config, in/rest, in/event (listeners y contrato del mensaje), in/scheduler,
+│                          out/persistence (jpa y memoria), out/riskbureau, out/metrics
 ├── customer/          Cliente
 ├── creditproduct/     Producto de crédito
 ├── survey/            Encuesta de satisfacción
@@ -324,7 +324,7 @@ cd api-requests && IDP_CLIENT_SECRET=tu-secreto npx @usebruno/cli run -r --env-v
 ./mvnw clean verify
 ```
 
-Ejecuta las 518 pruebas (más las 4 de `auth-server`: `./mvnw -f auth-server/pom.xml verify`) y verifica que la cobertura de domain y application sea de al menos 70 % (hoy 94 %). El contract test con PostgreSQL y MySQL usa Testcontainers, así que Docker debe estar encendido. Reportes: [`docs/reports/test-report.md`](docs/reports/test-report.md) y [`docs/reports/coverage/index.html`](docs/reports/coverage/index.html).
+Ejecuta las 532 pruebas (más las 4 de `auth-server`: `./mvnw -f auth-server/pom.xml verify`) y verifica que la cobertura de domain y application sea de al menos 70 % (hoy 94 %). El contract test con PostgreSQL y MySQL usa Testcontainers, así que Docker debe estar encendido. Reportes: [`docs/reports/test-report.md`](docs/reports/test-report.md) y [`docs/reports/coverage/index.html`](docs/reports/coverage/index.html).
 
 <details>
 <summary><b>Otras opciones</b></summary>
@@ -567,7 +567,7 @@ Cada push o pull request ejecuta el pipeline de [`.github/workflows/ci.yml`](.gi
 
 ```mermaid
 flowchart LR
-    A[Push o PR] --> B[Build y pruebas<br/>518 pruebas · JaCoCo ≥ 70 %]
+    A[Push o PR] --> B[Build y pruebas<br/>532 pruebas · JaCoCo ≥ 70 %]
     B --> C[Imagen Docker<br/>construida una vez]
     C --> D[Trivy<br/>HIGH/CRITICAL corregibles = falla]
     D --> E1[E2E postgres<br/>Kafka · Keycloak]
@@ -613,7 +613,7 @@ docker pull ghcr.io/jairocastanedap/loan-origination-system:latest
 | **Driving** (2) | REST v1 con DTOs, `@RestControllerAdvice`, OpenAPI y **seguridad OAuth2** (resource server que valida JWT de Keycloak y de Spring Authorization Server, con roles por ruta); consumidores de Kafka y de RabbitMQ que invocan el mismo `RegisterNotificationUseCase`, **idempotentes** por `eventId` y con reintentos y *dead letter* (tópico `.DLT` o cola `.dlq`); además, el job programado de vencimiento |
 | **Driven** (2) | JPA con entidades y mappers propios, que funciona sobre PostgreSQL o MySQL; los eventos salen por `PublishDomainEventsPort`, se guardan en el **outbox** (`OutboxPort`) y se publican en Kafka o RabbitMQ (`MessageBrokerPort`); la central de riesgo es un cliente REST (`RestClient`) con Resilience4j |
 | **Plug & Play** (2) | Perfiles `postgres` ↔ `mysql` ↔ `memory` (todos los puertos de persistencia), `MESSAGING_BROKER=kafka/rabbitmq/none`, `RISK_BUREAU_MODE=simulated/rest` y los proveedores de identidad (Keycloak o Spring Authorization Server, o cualquiera configurado por propiedades), sin recompilar (ver abajo) |
-| **Testing** (3) | Dominio sin Spring, servicios con fakes, API con MockMvc, **contract tests** de puertos con **Testcontainers**: clientes y outbox (memoria, PostgreSQL y MySQL), broker (Kafka y RabbitMQ reales) y central de riesgo (simulada y REST); **seguridad** con tokens firmados por dos proveedores de prueba (firma, emisor, audiencia, expiración y la matriz de permisos completa); **ArchUnit** y **JaCoCo 94 %** |
+| **Testing** (3) | Dominio sin Spring, servicios con fakes, el adaptador REST aislado con **`@WebMvcTest`** (casos de uso simulados con Mockito: HTTP → comando, validación, errores y permisos), API completa con MockMvc, **contract tests** de puertos con **Testcontainers**: clientes y outbox (memoria, PostgreSQL y MySQL), broker (Kafka y RabbitMQ reales) y central de riesgo (simulada y REST); **seguridad** con tokens firmados por dos proveedores de prueba (firma, emisor, audiencia, expiración y la matriz de permisos completa); **ArchUnit** y **JaCoCo 94 %** |
 | **Otros** (2) | **Seguridad OAuth2/JWT** con dos proveedores de identidad y la atribución del comité como regla de dominio, CQRS (puertos de comando y de consulta separados), patrón **Transactional Outbox** con RabbitMQ como broker alternativo, patrón Decorator para transacciones y observación, **observabilidad con OpenTelemetry** (trazas distribuidas, métricas de negocio y RED, logs JSON correlacionados por `traceId`, Grafana con dashboard como código), resiliencia con reintentos y DLT, y **CI/CD con GitHub Actions**: pruebas, imagen escaneada con Trivy, E2E con Bruno en tres combinaciones de base, broker y proveedor de identidad, publicación en GHCR y releases por tag, más CodeQL y Dependabot |
 
 <details>

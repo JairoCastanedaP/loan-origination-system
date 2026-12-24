@@ -1,4 +1,4 @@
-package com.co.bank.credit.loan_origination_system.loanapplication.infrastructure.out.messaging;
+package com.co.bank.credit.loan_origination_system.loanapplication.infrastructure.in.event;
 
 import java.time.Instant;
 import java.util.Map;
