@@ -110,6 +110,59 @@ Los umbrales de RN-05 a RN-08 están reunidos en `CreditPolicy` para que sean co
 
 ## 🧱 Arquitectura
 
+### Vista de alto nivel: cómo se comunican los componentes
+
+```mermaid
+flowchart LR
+    U["Usuarios<br/>cliente · analista · comité · admin<br/>(Bruno, Swagger UI o un frontend)"]
+    subgraph IDPS["Proveedores de identidad"]
+        KC["Keycloak<br/>:8180"]
+        SAS["Spring Authorization Server<br/>:9000"]
+    end
+    subgraph API["loan-origination-system · Spring Boot · :8085"]
+        REST["REST API v1<br/>resource server OAuth2"]
+        JOBX["Job de vencimiento"]
+        CONS["Consumidor de notificaciones<br/>idempotente"]
+        CORE{{"Casos de uso + dominio"}}
+        JPA["Adaptador JPA"]
+        RC["Cliente REST<br/>Retry + circuit breaker"]
+        RELAYX["Outbox + relay"]
+        OTEL["OpenTelemetry"]
+        REST --> CORE
+        JOBX --> CORE
+        CONS --> CORE
+        CORE --> JPA
+        CORE --> RC
+        CORE --> RELAYX
+    end
+    DB[("PostgreSQL o MySQL<br/>datos + tabla outbox")]
+    BUREAU["Central de riesgo<br/>API REST (WireMock :8089)"]
+    BROKER[["Kafka o RabbitMQ<br/>loan-application-events · DLT/DLQ"]]
+    GRAF["Grafana LGTM<br/>Prometheus · Tempo · Loki · :3000"]
+
+    U -- "1 · pide un token" --> IDPS
+    U -- "2 · HTTPS + Bearer JWT" --> REST
+    IDPS -. "3 · claves públicas (JWKS)" .-> REST
+    JPA -- "4 · SQL, una transacción" --> DB
+    RC -- "5 · GET /scores/{doc}" --> BUREAU
+    RELAYX -- "6 · publica" --> BROKER
+    BROKER -. "7 · consume (asíncrono)" .-> CONS
+    OTEL -- "8 · OTLP" --> GRAF
+```
+
+1. El usuario pide un token a uno de los dos proveedores de identidad.
+2. Llama a la API con ese token.
+3. La API no consulta al proveedor en cada petición: descarga una vez sus claves públicas y verifica la firma.
+4. El adaptador JPA guarda el cambio de estado y el evento en la tabla outbox, en la misma transacción.
+5. El cliente REST consulta el score en la central de riesgo.
+6. El relay publica los eventos del outbox en Kafka o RabbitMQ.
+7. El consumidor de la misma aplicación los recibe y registra las notificaciones sin repetirlas.
+8. Las trazas, métricas y logs salen por OTLP hacia Grafana.
+
+Cada dependencia externa está detrás de un puerto: cambiar la base, el broker, la central o el proveedor de identidad es cambiar de adaptador o de configuración.
+
+### Dentro del hexágono
+
 ```mermaid
 flowchart LR
     IDP["Keycloak · Spring Authorization Server<br/>tokens JWT"]
@@ -639,7 +692,7 @@ PostgreSQL y MySQL usan **un solo adaptador JPA** por agregado: en hexagonal el 
 
 - [Análisis de requerimientos](docs/01-analisis-de-requerimientos.md): alcance, actores, requerimientos funcionales y no funcionales, reglas de negocio y modelo de dominio.
 - [Roadmap de entregas](docs/02-roadmap.md): fases, ramas y detalle de lo construido en cada una.
-- [Presentación](docs/sustentacion-loan-origination-system.pptx): 28 diapositivas con el caso, el hexágono en detalle (puertos, adaptadores y dobles de prueba), las carpetas de un módulo, el recorrido real de una evaluación de riesgo, las decisiones por capa, la resiliencia, la observabilidad, el outbox, la seguridad OAuth2, Docker, el pipeline de CI/CD y el guion de la demo en las notas del orador.
+- [Presentación](docs/sustentacion-loan-origination-system.pptx): 31 diapositivas con el caso, la vista de alto nivel de los componentes, el hexágono en detalle (puertos, adaptadores y dobles de prueba), las carpetas de un módulo, el recorrido real de una evaluación de riesgo, las decisiones por capa, la resiliencia, la observabilidad, el outbox, la seguridad OAuth2, Docker (vista general y detalle), el CI/CD como esquema, el pipeline de CI/CD y el guion de la demo en las notas del orador.
 
 ## 🙏 Créditos
 
