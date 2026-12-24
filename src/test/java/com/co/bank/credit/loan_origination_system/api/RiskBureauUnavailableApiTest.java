@@ -23,6 +23,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(properties = {"app.risk-bureau.mode=rest", "app.risk-bureau.base-url=http://localhost:1"})
 @ActiveProfiles("memory")
 @AutoConfigureMockMvc
+@WithAllApiRoles
 class RiskBureauUnavailableApiTest {
 
     @Autowired

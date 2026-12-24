@@ -18,7 +18,9 @@ http:
         "phone": "3109876543",
         "monthlyIncome": 3000000
       }
-  auth: inherit
+  auth:
+    type: bearer
+    token: "{{CUSTOMER_TOKEN}}"
 
 runtime:
   scripts:

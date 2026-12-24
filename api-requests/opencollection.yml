@@ -30,6 +30,19 @@ request:
       value: ""
     - name: DOCUMENT
       value: ""
+    # Proveedor de identidad: Keycloak por defecto. Para Spring Authorization Server:
+    #   bru run -r --env-var TOKEN_URL=http://localhost:9000/oauth2/token
+    # El secreto NO va aquí: se lee de la variable de entorno IDP_CLIENT_SECRET (o de api-requests/.env)
+    - name: TOKEN_URL
+      value: http://localhost:8180/realms/loan-origination/protocol/openid-connect/token
+    - name: CUSTOMER_TOKEN
+      value: ""
+    - name: ANALYST_TOKEN
+      value: ""
+    - name: COMMITTEE_TOKEN
+      value: ""
+    - name: ADMIN_TOKEN
+      value: ""
 bundled: false
 extensions:
   bruno:

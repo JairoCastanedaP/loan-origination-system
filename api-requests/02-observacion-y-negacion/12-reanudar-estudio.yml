@@ -6,7 +6,9 @@ info:
 http:
   method: POST
   url: "{{BASE_URL}}/loan-applications/{{LOAN_ID}}/review-resumption"
-  auth: inherit
+  auth:
+    type: bearer
+    token: "{{ANALYST_TOKEN}}"
 
 runtime:
   assertions:

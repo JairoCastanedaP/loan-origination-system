@@ -1,0 +1,42 @@
+info:
+  name: token-comite
+  type: http
+  seq: 3
+
+http:
+  method: POST
+  url: "{{TOKEN_URL}}"
+  body:
+    type: form-urlencoded
+    data:
+      - name: grant_type
+        value: client_credentials
+      - name: client_id
+        value: demo-committee
+      - name: client_secret
+        value: "{{process.env.IDP_CLIENT_SECRET}}-demo-committee"
+
+runtime:
+  scripts:
+    - type: after-response
+      code: |-
+        if (res.getStatus() === 200) {
+          bru.setVar("COMMITTEE_TOKEN", res.getBody().access_token);
+        }
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "200"
+    - expression: res.body.access_token
+      operator: isString
+
+docs: |-
+  Token del cliente de demostración demo-committee (rol committee). Sirve igual con Keycloak o con Spring Authorization
+  Server: los dos implementan el mismo estándar (OAuth 2.0, client_credentials).
+
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false

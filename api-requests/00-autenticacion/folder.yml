@@ -1,0 +1,8 @@
+info:
+  name: 00-autenticacion
+  type: folder
+  seq: 1
+
+docs: |-
+  Pide un token de acceso por rol al proveedor de identidad (TOKEN_URL) con client_credentials y lo guarda en
+  CUSTOMER_TOKEN, ANALYST_TOKEN, COMMITTEE_TOKEN y ADMIN_TOKEN. El resto de la colección los usa como Bearer.

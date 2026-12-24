@@ -65,6 +65,9 @@ jobs:
       - name: Compilar, probar y verificar cobertura
         run: ./mvnw -B clean verify
 
+      - name: Proveedor de identidad (auth-server) - compilar y probar
+        run: ./mvnw -B -f auth-server/pom.xml clean verify
+
       - name: Reporte de cobertura (JaCoCo)
         if: always()
         uses: actions/upload-artifact@v7
@@ -152,28 +155,36 @@ jobs:
   #  3. Pruebas de punta a punta: la imagen real con la colección de Bruno, en los tres perfiles
   # ---------------------------------------------------------------------------------------------------
   e2e:
-    name: E2E (${{ matrix.profile }} · ${{ matrix.broker }})
+    name: E2E (${{ matrix.profile }} · ${{ matrix.broker }} · ${{ matrix.idp }})
     needs: image
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false          # si falla un perfil, los otros terminan igual
       matrix:
         include:
-          - profile: postgres   # eventos por Kafka
+          # Cada combinación prueba de punta a punta un motor, un broker y un proveedor de identidad distintos
+          - profile: postgres   # eventos por Kafka, tokens de Keycloak
             broker: kafka
-            compose: --profile app up -d --no-build --wait --wait-timeout 240
-          - profile: mysql      # eventos por RabbitMQ: los dos brokers quedan probados de punta a punta
+            idp: keycloak
+            token-url: http://localhost:8180/realms/loan-origination/protocol/openid-connect/token
+            compose: --profile app up -d --no-build --wait --wait-timeout 300
+          - profile: mysql      # eventos por RabbitMQ, tokens de Spring Authorization Server
             broker: rabbitmq
-            compose: --profile app --profile mysql --profile rabbitmq up -d --no-build --wait --wait-timeout 240
-          - profile: memory     # sin base de datos, broker ni central externa: solo el contenedor de la app
+            idp: auth-server
+            token-url: http://localhost:9000/oauth2/token
+            compose: --profile app --profile mysql --profile rabbitmq up -d --no-build --wait --wait-timeout 300
+          - profile: memory     # sin base de datos, broker ni central externa: la app y un proveedor de identidad
             broker: none
-            compose: --profile app up -d --no-build --no-deps --wait --wait-timeout 240 app
+            idp: auth-server
+            token-url: http://localhost:9000/oauth2/token
+            compose: --profile app up -d --no-build --no-deps --wait --wait-timeout 300 app auth-server
     env:
       APP_PROFILE: ${{ matrix.profile }}
       MESSAGING_BROKER: ${{ matrix.broker }}
       # postgres y mysql consultan la central de riesgo REST (contenedor WireMock); memory, la simulada en proceso
       RISK_BUREAU_MODE: ${{ matrix.profile == 'memory' && 'simulated' || 'rest' }}
       DB_PASSWORD: ci-only-password   # contenedores efímeros del runner; no es una credencial real
+      IDP_CLIENT_SECRET: ci-only-client-secret   # ídem: secreto base de los clientes de demostración
     steps:
       - uses: actions/checkout@v7
 
@@ -186,6 +197,10 @@ jobs:
       - name: Cargar la imagen en Docker
         run: docker load --input ${{ runner.temp }}/image.tar
 
+      # Segundo proveedor de identidad: se construye aquí desde auth-server/ (Keycloak es una imagen pública)
+      - name: Construir Spring Authorization Server
+        run: docker compose build auth-server
+
       # --no-build: usa la imagen cargada, no la reconstruye. --wait: espera a que todo esté healthy
       - name: Levantar el entorno (${{ matrix.profile }})
         run: docker compose ${{ matrix.compose }}
@@ -195,13 +210,16 @@ jobs:
           node-version: "22"
 
       # -r recorre las carpetas en orden; las aserciones de cada petición deciden si el paso pasa
-      - name: Colección de Bruno (41 peticiones)
+      # TOKEN_URL elige el proveedor de identidad; el secreto llega por la variable de entorno IDP_CLIENT_SECRET
+      - name: Colección de Bruno (48 peticiones, tokens de ${{ matrix.idp }})
         working-directory: api-requests
-        run: npx --yes @usebruno/cli@4.4.0 run -r --reporter-junit ../bruno-results.xml --reporter-html ../bruno-results.html
+        run: >-
+          npx --yes @usebruno/cli@4.4.0 run -r --env-var TOKEN_URL=${{ matrix.token-url }}
+          --reporter-junit ../bruno-results.xml --reporter-html ../bruno-results.html
 
       - name: Logs de la app si algo falla
         if: failure()
-        run: docker compose --profile app --profile mysql --profile rabbitmq logs app
+        run: docker compose --profile app --profile mysql --profile rabbitmq logs app keycloak auth-server
 
       - name: Resultados de Bruno
         if: always()

@@ -5,26 +5,26 @@
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
-		<version>4.1.4</version>
+		<version>4.2.1</version>
 		<relativePath/> <!-- lookup parent from repository -->
 	</parent>
 	<groupId>com.co.bank.credit</groupId>
 	<artifactId>loan-origination-system</artifactId>
-	<version>1.2.0</version>
+	<version>1.3.0</version>
 	<name>loan-origination-system</name>
 	<description>Loan Origination System - Hexagonal Architecture</description>
 	<properties>
 		<java.version>25</java.version>
 		<archunit.version>1.5.1</archunit.version>
-		<springdoc.version>3.2.1</springdoc.version>
-		<jacoco.version>0.8.15</jacoco.version>
+		<springdoc.version>3.3.0</springdoc.version>
+		<jacoco.version>0.8.16</jacoco.version>
 		<!-- Versiones corregidas de librerías de compresión que trae kafka-clients (las detectó Trivy en el CI) -->
 		<snappy-java.version>1.1.10.12</snappy-java.version>
-		<lz4-java.version>1.11.4</lz4-java.version>
+		<lz4-java.version>1.16.0</lz4-java.version>
 		<resilience4j.version>2.4.0</resilience4j.version>
 		<wiremock.version>3.13.3</wiremock.version>
-		<!-- Observabilidad. El appender usa la misma versión de OpenTelemetry (1.62.0) que gestiona Spring Boot 4.1.4 -->
-		<opentelemetry-logback-appender.version>2.28.0-alpha</opentelemetry-logback-appender.version>
+		<!-- Observabilidad. El appender usa la misma versión de OpenTelemetry (1.68.0) que gestiona Spring Boot 4.2.1 -->
+		<opentelemetry-logback-appender.version>2.34.0-alpha</opentelemetry-logback-appender.version>
 		<datasource-micrometer.version>2.3.1</datasource-micrometer.version>
 	</properties>
 	<dependencies>
@@ -47,11 +47,16 @@
 		<!-- RabbitMQ: broker alternativo a Kafka (app.messaging.broker=rabbitmq) -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-amqp</artifactId>
+			<artifactId>spring-boot-starter-rabbitmq</artifactId>
 		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-actuator</artifactId>
+		</dependency>
+		<!-- Seguridad: la API es un resource server OAuth2 que valida JWT de Keycloak y de Spring Authorization Server -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
 		</dependency>
 		<!-- Cliente HTTP (RestClient) para la central de riesgo REST -->
 		<dependency>
@@ -116,6 +121,11 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-webmvc-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-security-oauth2-resource-server-test</artifactId>
 			<scope>test</scope>
 		</dependency>
 		<dependency>

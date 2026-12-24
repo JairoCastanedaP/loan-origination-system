@@ -67,7 +67,7 @@ class LoanApplicationEdgeCasesTest {
         assertThatThrownBy(() -> application.escalateToCommittee(POLICY, NOW))
                 .isInstanceOf(BusinessRuleException.class).extracting("ruleCode").isEqualTo("RN-07");
 
-        application.approve("analyst-01", null, POLICY, NOW);
+        application.approve(Decider.analyst("analyst-01"), null, POLICY, NOW);
         assertThat(application.getDecision()).get().satisfies(d -> assertThat(d.byCommittee()).isFalse());
     }
 
@@ -76,11 +76,11 @@ class LoanApplicationEdgeCasesTest {
         LoanApplication application = underReview("50000000.01", 60);
         application.assessRisk(CreditScore.of(720), HIGH_INCOME, POLICY, NOW);
 
-        assertThatThrownBy(() -> application.approve("analyst-01", null, POLICY, NOW))
+        assertThatThrownBy(() -> application.approve(Decider.analyst("analyst-01"), null, POLICY, NOW))
                 .isInstanceOf(BusinessRuleException.class).extracting("ruleCode").isEqualTo("RN-07");
 
         application.escalateToCommittee(POLICY, NOW);
-        application.approve("committee", null, POLICY, NOW);
+        application.approve(Decider.committee("committee"), null, POLICY, NOW);
         assertThat(application.getDecision()).get().satisfies(d -> assertThat(d.byCommittee()).isTrue());
     }
 
@@ -145,9 +145,9 @@ class LoanApplicationEdgeCasesTest {
     void finalDecisionCannotBeChanged() {
         LoanApplication application = underReview("10000000", 12);
         application.assessRisk(CreditScore.of(720), HIGH_INCOME, POLICY, NOW);
-        application.reject("analyst-01", "Política interna", POLICY, NOW);
+        application.reject(Decider.analyst("analyst-01"), "Política interna", POLICY, NOW);
 
-        assertThatThrownBy(() -> application.approve("analyst-02", "Reconsiderar", POLICY, NOW))
+        assertThatThrownBy(() -> application.approve(Decider.analyst("analyst-02"), "Reconsiderar", POLICY, NOW))
                 .isInstanceOf(BusinessRuleException.class);
     }
 
@@ -163,7 +163,7 @@ class LoanApplicationEdgeCasesTest {
     void everyTransitionEmitsAStatusChangedEvent() {
         LoanApplication application = underReview("10000000", 12);
         application.assessRisk(CreditScore.of(720), HIGH_INCOME, POLICY, NOW);
-        application.approve("analyst-01", null, POLICY, NOW);
+        application.approve(Decider.analyst("analyst-01"), null, POLICY, NOW);
         application.disburse("ops-01", NOW);
 
         assertThat(application.pullDomainEvents())

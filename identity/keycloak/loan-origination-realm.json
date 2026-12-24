@@ -1,0 +1,179 @@
+{
+  "realm": "loan-origination",
+  "displayName": "Loan Origination",
+  "enabled": true,
+  "sslRequired": "external",
+  "accessTokenLifespan": 900,
+  "roles": {
+    "realm": [
+      {
+        "name": "customer",
+        "description": "Cliente: registra, arma y radica su solicitud"
+      },
+      {
+        "name": "analyst",
+        "description": "Analista de crédito: estudia, observa, decide dentro de su atribución y desembolsa"
+      },
+      {
+        "name": "committee",
+        "description": "Comité de crédito: decide lo que supera la atribución del analista"
+      },
+      {
+        "name": "admin",
+        "description": "Administrador: productos, estadísticas y operación"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "demo-customer",
+      "name": "Cliente de demostración con rol customer",
+      "description": "Aplicación de prueba (Bruno, CI) que pide tokens con client_credentials",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${IDP_CLIENT_SECRET}-demo-customer",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": true,
+      "protocolMappers": [
+        {
+          "name": "audience loan-origination-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "loan-origination-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "demo-analyst",
+      "name": "Cliente de demostración con rol analyst",
+      "description": "Aplicación de prueba (Bruno, CI) que pide tokens con client_credentials",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${IDP_CLIENT_SECRET}-demo-analyst",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": true,
+      "protocolMappers": [
+        {
+          "name": "audience loan-origination-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "loan-origination-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "demo-committee",
+      "name": "Cliente de demostración con rol committee",
+      "description": "Aplicación de prueba (Bruno, CI) que pide tokens con client_credentials",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${IDP_CLIENT_SECRET}-demo-committee",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": true,
+      "protocolMappers": [
+        {
+          "name": "audience loan-origination-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "loan-origination-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "demo-admin",
+      "name": "Cliente de demostración con rol admin",
+      "description": "Aplicación de prueba (Bruno, CI) que pide tokens con client_credentials",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${IDP_CLIENT_SECRET}-demo-admin",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "fullScopeAllowed": true,
+      "protocolMappers": [
+        {
+          "name": "audience loan-origination-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "loan-origination-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "service-account-demo-customer",
+      "enabled": true,
+      "serviceAccountClientId": "demo-customer",
+      "realmRoles": [
+        "customer"
+      ]
+    },
+    {
+      "username": "service-account-demo-analyst",
+      "enabled": true,
+      "serviceAccountClientId": "demo-analyst",
+      "realmRoles": [
+        "analyst"
+      ]
+    },
+    {
+      "username": "service-account-demo-committee",
+      "enabled": true,
+      "serviceAccountClientId": "demo-committee",
+      "realmRoles": [
+        "committee"
+      ]
+    },
+    {
+      "username": "service-account-demo-admin",
+      "enabled": true,
+      "serviceAccountClientId": "demo-admin",
+      "realmRoles": [
+        "admin"
+      ]
+    }
+  ]
+}

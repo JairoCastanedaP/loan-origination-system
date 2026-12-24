@@ -29,7 +29,7 @@ Este roadmap muestra cómo evoluciona el Loan Origination System, fase por fase.
 | 09 | architecture/09-integrations-packaging | Imagen Docker de la app, CI/CD, central de riesgo REST con Resilience4j y release v1.0.0 | ✅ |
 | 10 | architecture/10-observability | Observabilidad con OpenTelemetry: trazas, métricas y logs correlacionados; Grafana con dashboard como código. Release v1.1.0 | ✅ |
 | 11 | architecture/11-outbox-rabbitmq | Patrón Outbox para publicar eventos sin perderlos y RabbitMQ como broker intercambiable con Kafka. Release v1.2.0 | ✅ |
-| 12 | architecture/12-security | Spring Security con JWT y roles en el adaptador REST | ⏳ |
+| 12 | architecture/12-security | Seguridad OAuth2: la API valida JWT de Keycloak y de Spring Authorization Server a la vez, con roles por ruta y la atribución del comité en el dominio. Release v1.3.0 | ✅ |
 | 13 | architecture/13-nosql | MongoDB como segundo motor de persistencia sobre un puerto existente | ⏳ |
 
 ## 4. Detalle de las fases
@@ -197,7 +197,7 @@ Sigue el diseño de la clase 08 del curso (*Adapters - Integrations*).
 
 Sigue el diseño de la clase 09 del curso (*Kafka Adapter*).
 
-- `docker-compose.yml` suma Kafka 3.9 en modo KRaft, sin Zookeeper (puerto 9092), y Kafka UI (puerto 7086).
+- `docker-compose.yml` suma Kafka 3.9 (hoy 4.3) en modo KRaft, sin Zookeeper (puerto 9092), y Kafka UI (puerto 7086).
 - **Publicación:**
   - `LoanApplicationEventKafkaPublisher` es un adaptador de salida que escucha los eventos de dominio (eventos de Spring).
   - Publica los de la solicitud en el tópico `loan-application-events` como JSON (`LoanApplicationEventMessage`), con el id de la solicitud como clave para conservar el orden.
@@ -380,3 +380,42 @@ Objetivo: que ningún evento se pierda ni se publique sin que el cambio de negoc
 **Cierre: versión 1.2.0**
 
 - `pom.xml` en `1.2.0`. Fusión en `develop` y `main`, y tag `v1.2.0`.
+
+### Mantenimiento — Spring Boot 4.2.1 (rama `chore/spring-boot-4.2`)
+
+- Dependabot propuso en un solo PR Spring Boot 4.1.4 → **4.2.1**, springdoc 3.3.0, el appender de OpenTelemetry 2.34.0-alpha, lz4-java 1.16.0, JaCoCo 0.8.16 y Maven 3.10.3. El PR no compilaba.
+- **Causa:** en Spring Boot 4.2, `spring-boot-starter-amqp` pasó a ser un cliente genérico de AMQP 1.0 y RabbitMQ quedó en su propio módulo. Dependabot solo cambia versiones, no código, así que el PR se cerró y la actualización se hizo a mano:
+  - `spring-boot-starter-amqp` → `spring-boot-starter-rabbitmq`.
+  - `org.springframework.boot.amqp.*` → `org.springframework.boot.rabbitmq.*` (indicador de salud y exclusión de la autoconfiguración en el perfil `memory`).
+- Antes, desde Dependabot: Kafka 3.9 → **4.3.1** (sin cambios: el proyecto ya usaba KRaft) y Grafana otel-lgtm 0.44.0.
+- Se hizo antes de la fase 12 para construir la seguridad sobre la versión nueva y probarla una sola vez.
+
+### 12 — Seguridad OAuth2 con dos proveedores de identidad
+
+**Objetivo:** proteger la API sin que el dominio ni los casos de uso sepan de tokens, y demostrar que el proveedor de identidad es un detalle intercambiable, como la base de datos o el broker.
+
+- **La API es un resource server OAuth2** (`spring-boot-starter-security-oauth2-resource-server`). No guarda usuarios ni contraseñas: valida tokens JWT. Todo está en `shared/infrastructure/security`:
+  - `MultiIssuerAuthenticationConfig`: un validador por emisor (`JwtIssuerAuthenticationManagerResolver`). Verifica la firma con el JWKS del proveedor (descargado una vez y en caché), la expiración, el emisor exacto y la audiencia `loan-origination-api`. Un emisor desconocido se rechaza sin descargar nada.
+  - `ProviderJwtAuthenticationConverter`: traduce los roles de cada proveedor (`realm_access.roles` en Keycloak, `roles` en Spring Authorization Server) a `ROLE_*` e ignora los que no son de la API.
+  - `SecurityConfig`: sin sesión ni CSRF (API stateless con Bearer), matriz de permisos en un solo lugar y `denyAll` para cualquier ruta que no esté en ella.
+  - `SecurityErrorHandlers`: 401 y 403 con el `ErrorResponse` de la API (incluido el `traceId`) y el header `WWW-Authenticate` del estándar.
+  - Los proveedores se configuran con propiedades (`app.security.providers.<nombre>.issuer`, `jwk-set-uri`, `roles-claim`, `username-claim`). El emisor es la dirección pública (`localhost`) y las claves se leen por la red interna de Docker.
+- **Dos proveedores:**
+  - **Keycloak 26.8**: el realm `loan-origination` (roles, clientes y el mapper de audiencia) se importa al arrancar desde `identity/keycloak/loan-origination-realm.json`. Los secretos llegan por variable de entorno (`${IDP_CLIENT_SECRET}` dentro del JSON).
+  - **Spring Authorization Server**: módulo `auth-server/` con su propio `pom.xml`, `Dockerfile` y pruebas. Los clientes se registran por propiedades de Spring Boot; un `OAuth2TokenCustomizer` agrega la audiencia y los roles.
+  - En los dos, cuatro clientes de demostración (`demo-customer`, `demo-analyst`, `demo-committee`, `demo-admin`) piden tokens con `client_credentials`. Spring Authorization Server no permite que dos clientes compartan secreto, así que cada uno usa el secreto base más su nombre.
+- **El actor sale del token.** `decidedBy` y `disbursedBy` se quitaron de los cuerpos de las peticiones: los toma el adaptador REST del usuario autenticado (`CurrentUser`). Antes cualquiera podía escribir otro nombre.
+- **RN-07b en el dominio.** Nueva regla: el analista decide lo que está en estudio y el comité lo que está en comité. `LoanApplication.approve/reject` reciben un `Decider` (id y atribuciones `ANALYST`/`COMMITTEE`). El adaptador traduce los roles a atribuciones y el dominio decide; si no alcanzan, `InsufficientAuthorityException` → 403 con `code: RN-07b`. La configuración de Spring solo dice quién puede llamar a la ruta.
+- **Bruno:** carpeta `00-autenticacion` (un token por rol) y `05-seguridad` (401 sin token, 403 por rol, 401 con token alterado). Cada petición usa el token de su rol. `TOKEN_URL` elige el proveedor y el secreto se lee de la variable de entorno `IDP_CLIENT_SECRET`.
+- **Docker y CI:**
+  - Servicios `keycloak` (puerto 8180, healthcheck a `/health/ready` con bash puro porque la imagen no trae curl) y `auth-server` (puerto 9000).
+  - El E2E prueba tres combinaciones: PostgreSQL + Kafka + Keycloak, MySQL + RabbitMQ + Spring Authorization Server y memoria + Spring Authorization Server. El job de build también prueba `auth-server`, y Dependabot vigila los dos `pom.xml`.
+- **Pruebas nuevas** (518 en total, más 4 de `auth-server`):
+  - `SecurityApiTest`: dos proveedores de prueba firman tokens reales con claves RSA distintas y WireMock publica sus JWKS. Prueba tokens de los dos a la vez, emisor desconocido, firma falsificada, expiración, audiencia, rutas públicas, 401/403 en el formato de la API, la matriz de permisos completa (cada ruta con cada rol) y RN-07b de punta a punta con el cliente de un proveedor y el analista y el comité del otro.
+  - `ProviderJwtAuthenticationConverterTest`, reglas RN-07b en `LoanApplicationTest` y `AuthServerApplicationTest` (el contrato del token de Spring Authorization Server con la API).
+- **Verificación en vivo:** la colección (48 peticiones, 62 aserciones) pasó completa con tokens de Keycloak y luego de Spring Authorization Server contra la misma instancia de la API, y en las tres combinaciones del CI. Las decisiones quedaron registradas con el usuario del token (`service-account-demo-analyst` o `demo-analyst`).
+- **Decisión documentada:** los clientes de demostración usan `client_credentials` (máquina a máquina). El flujo de personas (*authorization code + PKCE* desde un frontend) queda fuera porque el proyecto no tiene frontend; la API no cambiaría, porque solo valida tokens. Tampoco se vincula todavía el cliente autenticado con su registro de `Customer` (un cliente podría consultar otra solicitud si conoce su id, un UUID no adivinable); es el siguiente paso natural.
+
+**Cierre: versión 1.3.0**
+
+- `pom.xml` en `1.3.0` (la API y `auth-server`). Fusión en `develop` y `main`, y tag `v1.3.0`.

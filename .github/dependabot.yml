@@ -8,9 +8,10 @@
 version: 2
 updates:
 
-  # Dependencias de Maven (pom.xml). Los parches y versiones menores llegan agrupados en un solo PR
+  # Dependencias de Maven (pom.xml de la API y de auth-server). Los parches y versiones menores llegan agrupados
+  # en un solo PR, así Spring Boot sube a la vez en los dos proyectos
   - package-ecosystem: maven
-    directory: /
+    directories: [ "/", "/auth-server" ]
     target-branch: develop
     schedule:
       interval: weekly
@@ -20,9 +21,9 @@ updates:
       maven-menores:
         update-types: [ minor, patch ]
 
-  # Imágenes base del Dockerfile (eclipse-temurin)
+  # Imágenes base de los Dockerfile (eclipse-temurin)
   - package-ecosystem: docker
-    directory: /
+    directories: [ "/", "/auth-server" ]
     target-branch: develop
     schedule:
       interval: weekly

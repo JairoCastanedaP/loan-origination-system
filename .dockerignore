@@ -7,7 +7,7 @@
 #    - los secretos no pueden terminar dentro de una imagen que se publique;
 #    - el envío del contexto es más rápido;
 #    - cambiar un archivo ignorado (el README, por ejemplo) no invalida la caché de capas.
-#  El Dockerfile solo necesita: mvnw, .mvn/, pom.xml y src/.
+#  El Dockerfile de la API solo necesita: mvnw, .mvn/, pom.xml y src/. El de auth-server, además, auth-server/.
 # =====================================================================================================
 
 # --- Secretos: las credenciales llegan como variables de entorno al arrancar, nunca dentro de la imagen
@@ -22,6 +22,7 @@
 
 # --- Resultado de compilaciones locales: la imagen compila desde cero dentro de la etapa "build"
 target
+auth-server/target
 
 # --- Documentación y colección de Bruno: no hacen falta para compilar ni para ejecutar
 docs
@@ -39,3 +40,4 @@ Dockerfile
 # --- Configuración de los contenedores de apoyo (dashboards de Grafana, stubs de la central de riesgo)
 observability
 risk-bureau-stub
+identity

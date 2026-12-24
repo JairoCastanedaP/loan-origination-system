@@ -6,7 +6,6 @@ info:
 http:
   method: GET
   url: "{{HOST_URL}}/actuator/health"
-  auth: inherit
 
 runtime:
   assertions:
