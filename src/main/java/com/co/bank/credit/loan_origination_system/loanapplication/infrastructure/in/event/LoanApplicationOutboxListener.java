@@ -1,7 +1,5 @@
 package com.co.bank.credit.loan_origination_system.loanapplication.infrastructure.in.event;
 
-import com.co.bank.credit.loan_origination_system.loanapplication.infrastructure.out.messaging.LoanApplicationEventMessage;
-import com.co.bank.credit.loan_origination_system.loanapplication.infrastructure.out.messaging.LoanApplicationEventMessageMapper;
 import com.co.bank.credit.loan_origination_system.shared.application.port.in.EnqueueOutboxMessageUseCase;
 import com.co.bank.credit.loan_origination_system.shared.application.port.in.command.EnqueueOutboxMessageCommand;
 import com.co.bank.credit.loan_origination_system.shared.domain.kernel.DomainEvent;
